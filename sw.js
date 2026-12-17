@@ -1,5 +1,5 @@
-const CACHE="comunicazioni-vvf-v70";
-const ASSETS=["./","./index.html","./manifest.webmanifest","./assets/app.css","./assets/chat.css","./assets/phone.js","./assets/chat.js","./assets/settings.js","./assets/look.js","./assets/app.js","./assets/config.js","./assets/stemma-192.png","./assets/theme.css","./assets/curve.svg","./assets/monti.svg"];
+const CACHE="comunicazioni-vvf-v71";
+const ASSETS=["./","./index.html","./manifest.webmanifest","./assets/app.css","./assets/chat.css","./assets/phone.js","./assets/chat.js","./assets/settings.js","./assets/look.js","./assets/docs.js","./assets/org.js","./assets/app.js","./assets/config.js","./assets/stemma-192.png","./assets/theme.css","./assets/curve.svg","./assets/monti.svg"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 // Prima la rete: gli aggiornamenti arrivano subito. La copia locale serve solo senza connessione.

@@ -491,7 +491,7 @@
 
   document.querySelectorAll(".admin-subtab").forEach(b=>b.addEventListener("click",()=>{
     document.querySelectorAll(".admin-subtab").forEach(x=>x.classList.toggle("active",x===b));
-    ["personnelSection","corpiSection","receiptsSection","lookSection"].forEach(id=>
+    ["personnelSection","corpiSection","distrettoSection","receiptsSection","lookSection"].forEach(id=>
       $(id).classList.toggle("hidden",id!==b.dataset.adminTab)
     );
   }));
@@ -502,6 +502,7 @@
       $(`${x}Pane`).classList.toggle("hidden",x!==b.dataset.tab)
     );
     if(profile&&b.dataset.tab==="official")loadOfficial();
+    if(profile&&b.dataset.tab==="files")window.VVFDocs.load();
   }));
 
   const loadConversations=()=>window.VVFChat.refresh();
@@ -579,70 +580,10 @@
     await loadOfficial();
   });
 
-  async function loadFiles(){
-    const el=$("fileList");
-    el.textContent="Caricamento documenti…";
-    const bucket=sb.storage.from("documenti");
-    const {data:root,error}=await bucket.list("",{limit:200,sortBy:{column:"name",order:"asc"}});
-    if(error){el.textContent="Impossibile caricare i documenti: "+error.message;return;}
-
-    // I caricamenti vengono salvati in cartelle con l'ID dell'utente.
-    // La lista alla radice contiene quindi cartelle, non i file stessi.
-    const paths=[];
-    for(const item of root||[]){
-      if(item.id){
-        paths.push(item.name);
-        continue;
-      }
-      const {data:children,error:childError}=await bucket.list(item.name,{
-        limit:200,sortBy:{column:"created_at",order:"desc"}
-      });
-      if(childError){
-        console.warn("Cartella documenti non leggibile:",item.name,childError.message);
-        continue;
-      }
-      for(const child of children||[]){
-        if(child.id) paths.push(item.name+"/"+child.name);
-      }
-    }
-
-    el.innerHTML="";
-    for(const path of paths){
-      const {data:link,error:linkError}=await bucket.createSignedUrl(path,300);
-      if(linkError||!link?.signedUrl) continue;
-      const a=document.createElement("a");
-      a.className="list-item";
-      a.href=link.signedUrl;
-      a.target="_blank";
-      a.rel="noopener";
-      a.textContent=path.split("/").pop();
-      el.append(a);
-    }
-    if(!el.children.length)
-      el.innerHTML='<p class="muted">Nessun documento disponibile.</p>';
-  }
-
-  $("uploadForm").addEventListener("submit",async e=>{
-    e.preventDefault();
-
-    const f=$("fileInput").files[0];
-    if(!f)return;
-
-    const safe=f.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-    const path=`${(await sb.auth.getUser()).data.user.id}/${Date.now()}-${safe}`;
-
-    const {error}=await sb.storage.from("documenti").upload(path,f,{upsert:false,contentType:f.type|| (f.name.toLowerCase().endsWith(".mp3")?"audio/mpeg":undefined)});
-
-    if(error){alert(error.message);return;}
-
-    $("fileInput").value="";
-    await loadFiles();
-  });
-
-
+  const loadFiles=()=>window.VVFDocs.start(sb,profile,isManager(profile.role));
 
   async function loadAdminPanel(){
-    await Promise.allSettled([loadPersonnel(),loadCorpi(),loadReceipts(),loadAdminStats()]);
+    await Promise.allSettled([loadPersonnel(),loadCorpi(),loadDistretto(),loadReceipts(),loadAdminStats()]);
   }
 
   async function loadAdminStats(){
@@ -659,8 +600,20 @@
     $("statNotices").textContent=(results[2].data||[]).length;
   }
 
+  async function saveCorpo(id,dati){
+    const {error}=await sb.rpc("save_corpo",{p_id:id,p_dati:dati});if(error)throw error;
+    await Promise.allSettled([loadCorpi(),loadAdminStats(),loadPersonnel()]);
+  }
+  async function loadDistretto(){
+    const el=$("distrettoView"),{data,error}=await sb.from("distretto").select("*").eq("id",1).maybeSingle();
+    if(error){el.textContent="Errore: "+error.message;return;}
+    const name=document.createElement("strong");name.className="org-name";name.textContent=data?.nome||"Distretto";
+    el.replaceChildren(name,window.VVFOrg.view(data,false));
+    $("distrettoEdit").onclick=()=>window.VVFOrg.edit("Dati del Distretto",data,false,async dati=>{const {error}=await sb.rpc("save_distretto",{p_dati:dati});if(error)throw error;await loadDistretto();});
+  }
   async function loadCorpi(){
     const el=$("corpiList");
+    const extra=await sb.from("corpi_dati").select("*"),dataOf=new Map((extra.data||[]).map(x=>[x.corpo_id,x]));
     const [corpi,maps,people]=await Promise.all([
       sb.from("corpi").select("id,nome").order("nome"),
       sb.from("profile_corpi").select("corpo_id,profile_id"),
@@ -669,7 +622,7 @@
     const err=corpi.error||maps.error||people.error;
     if(err){el.textContent="Errore: "+err.message;return;}
     const names=new Map((people.data||[]).map(p=>[p.id,[p.nome,p.cognome].filter(Boolean).join(" ")||p.display_name]));
-    const allProfiles=await sb.from("profiles").select("id,nome,cognome,display_name,role,is_active");
+    const allProfiles=await sb.from("profiles").select("id,nome,cognome,display_name,role,is_active,cellulare");
     if(allProfiles.error){el.textContent=allProfiles.error.message;return;}
     const profileMap=new Map((allProfiles.data||[]).map(p=>[p.id,p]));
     const assignedByCorpo=new Map((maps.data||[]).map(m=>[m.corpo_id,m.profile_id]));
@@ -681,7 +634,8 @@
       const currentId=assignedByCorpo.get(c.id)||"";
       const current=profileMap.get(currentId);
       const detail=document.createElement("p");detail.textContent="Comandante: "+(current?([current.nome,current.cognome].filter(Boolean).join(" ")||current.display_name):"Nessuno assegnato");
-      row.append(detail);
+      const dati={...dataOf.get(c.id),nome:c.nome,cell:current?.cellulare||""};
+      row.append(detail,window.VVFOrg.view({...dati,telefono_comandante:dati.telefono_comandante||dati.cell},true));
       const select=document.createElement("select");select.className="corpo-select";
       select.innerHTML='<option value="">Nessun Comandante</option>';
       (allProfiles.data||[]).filter(p=>p.role==="comandante"&&p.is_active&&(!assignedProfiles.has(p.id)||p.id===currentId)).forEach(p=>{
@@ -697,23 +651,16 @@
         if(error){alert("Assegnazione non riuscita: "+error.message);return;}
         await loadCorpi();await loadPersonnel();await loadConversations();
       };
-      const edit=document.createElement("button");edit.className="secondary";edit.textContent="Rinomina";
-      edit.onclick=async()=>{const nome=prompt("Nuovo nome del Corpo:",c.nome);if(!nome||!nome.trim()||nome.trim()===c.nome)return;const {error}=await sb.from("corpi").update({nome:nome.trim()}).eq("id",c.id);if(error){alert(error.message);return;}await loadCorpi();await loadAdminStats();};
+      const edit=document.createElement("button");edit.className="secondary";edit.textContent="Modifica dati";
+      edit.onclick=()=>window.VVFOrg.edit("Dati del Corpo",dati,true,v=>saveCorpo(c.id,v));
       const del=document.createElement("button");del.className="secondary";del.textContent="Elimina";
-      del.onclick=async()=>{if(currentId){alert("Rimuovi prima il Comandante assegnato.");return;}if(!confirm("Eliminare "+c.nome+"?"))return;const {error}=await sb.from("corpi").delete().eq("id",c.id);if(error){alert(error.message);return;}await loadCorpi();await loadAdminStats();};
+      del.onclick=async()=>{if(currentId){alert("Rimuovi prima il Comandante assegnato.");return;}if(!confirm("Eliminare "+c.nome+" e tutti i suoi dati?"))return;const {error}=await sb.from("corpi").delete().eq("id",c.id);if(error){alert(error.message);return;}await loadCorpi();await loadAdminStats();};
       actions.append(save,edit,del);row.append(select,actions);el.append(row);
     });
     if(!el.children.length)el.textContent="Nessun Corpo registrato.";
   }
 
-  $("corpoForm").addEventListener("submit",async e=>{
-    e.preventDefault();
-    const nome=$("corpoNome").value.trim();
-    const {error}=await sb.from("corpi").insert({nome});
-    if(error){say("corpoStatus","Errore: "+error.message);return;}
-    $("corpoForm").reset();say("corpoStatus","Corpo aggiunto.");
-    await loadCorpi();await loadAdminStats();
-  });
+  $("corpoAdd").onclick=()=>window.VVFOrg.edit("Nuovo Corpo",null,true,v=>saveCorpo(null,v));
 
   async function loadReceipts(){
     const el=$("receiptList");

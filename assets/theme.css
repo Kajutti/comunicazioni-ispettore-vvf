@@ -63,3 +63,15 @@ body.in-app{min-height:0!important}
 .in-app #messagesPane,.in-app .pane{min-height:0!important}
 @media(max-width:760px){#settingsPane .section-head{flex-wrap:wrap;gap:12px}}
 .brand img{border-radius:11px}
+/* anagrafica Distretto e Corpi */
+.org{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr);gap:7px 14px;margin:0;font-size:15px}.org dt{color:var(--mute)}.org dd{margin:0;color:var(--ink);overflow-wrap:anywhere;white-space:pre-line}.org a{color:var(--focus)}
+.modal:has(.orgform){width:min(640px,calc(100vw - 24px))}.orgform{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}.orgform .wide{grid-column:1/-1}.modal .orgform textarea{display:block;width:100%;margin-top:4px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
+.extra{display:grid;gap:8px}.extra:not(:empty){margin:10px 0}.extra>div{display:flex;gap:8px}.extra input{min-width:0;flex:1}.extra input:first-child{flex:.7}.modal .status{color:var(--red)}.modal .status:empty{display:none}
+#corpiSection .section-head,#distrettoSection .section-head{gap:12px;align-items:center}
+@media(max-width:760px){.orgform{grid-template-columns:minmax(0,1fr)}.org{grid-template-columns:minmax(0,1fr);gap:1px}.org dd{margin-bottom:9px}}
+/* documenti */
+.dochead{display:flex;align-items:center;gap:6px}.dochead h2{margin:0;overflow-wrap:anywhere}.dochead .icon,.docrow .icon,.orgform .icon,.modal header .icon{background:none;border:0;cursor:pointer;width:42px;height:42px;border-radius:50%;color:var(--mute);font-size:20px;flex:none}
+.docbar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px}#filesPane .list{display:grid;gap:8px;margin-top:14px}
+.docrow{display:flex;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;font:inherit;color:var(--ink);padding:0;cursor:pointer}button.docrow{padding:14px;gap:14px}.docopen{flex:1;min-width:0;display:flex;gap:14px;align-items:center;background:none;border:0;font:inherit;color:inherit;text-align:left;padding:14px;cursor:pointer}
+.docrow strong,.docrow small{display:block;overflow-wrap:anywhere}.dic{color:var(--red)}button.docrow>.dic{color:#b07a17}:root[data-theme=dark] button.docrow>.dic{color:var(--gold)}.dic .ic{width:30px;height:30px}.docrow:hover{border-color:var(--brand)}
+.modal label:not(.person):not(.check)>select{display:block;width:100%;margin-top:4px}

@@ -7,9 +7,9 @@
   <meta name="description" content="Comunicazioni riservate dell'Ispettore VVF">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/stemma-192.png" type="image/png">
-  <link rel="stylesheet" href="./assets/app.css?v=70">
-  <link rel="stylesheet" href="./assets/chat.css?v=70">
-  <link rel="stylesheet" href="./assets/theme.css?v=70">
+  <link rel="stylesheet" href="./assets/app.css?v=71">
+  <link rel="stylesheet" href="./assets/chat.css?v=71">
+  <link rel="stylesheet" href="./assets/theme.css?v=71">
   <link rel="apple-touch-icon" href="./assets/stemma-180.png">
   <meta name="apple-mobile-web-app-title" content="Ispettore">
   <title>Ispettore</title>
@@ -75,6 +75,7 @@
         <nav class="admin-subtabs" aria-label="Sezioni amministrazione">
           <button type="button" class="admin-subtab active" data-admin-tab="personnelSection">Personale</button>
           <button type="button" class="admin-subtab" data-admin-tab="corpiSection">Corpi</button>
+          <button type="button" class="admin-subtab" data-admin-tab="distrettoSection">Distretto</button>
           <button type="button" class="admin-subtab" data-admin-tab="receiptsSection">Conferme di lettura</button>
           <button type="button" class="admin-subtab hidden" id="lookTab" data-admin-tab="lookSection">Aspetto</button>
         </nav>
@@ -94,7 +95,10 @@
           </div>
         </div>
         <div id="corpiSection" class="admin-tab-panel hidden">
-          <div class="admin-section"><h3>Gestione Corpi</h3><p>Registra e aggiorna i Corpi.</p><form id="corpoForm" class="inline-form"><input id="corpoNome" placeholder="Nome del Corpo" maxlength="160" required><button class="primary">Aggiungi Corpo</button></form><p id="corpoStatus" class="status"></p><div id="corpiList" class="list"></div></div>
+          <div class="admin-section"><div class="section-head"><div><h3>Gestione Corpi</h3><p>Recapiti e dati fiscali li vedono solo Ispettore, Vice e Amministratore tecnico.</p></div><button type="button" id="corpoAdd" class="primary">Aggiungi Corpo</button></div><div id="corpiList" class="list"></div></div>
+        </div>
+        <div id="distrettoSection" class="admin-tab-panel hidden">
+          <div class="admin-section"><div class="section-head"><div><h3>Distretto</h3><p>Dati dell'organizzazione, visibili solo a Ispettore, Vice e Amministratore tecnico.</p></div><button type="button" id="distrettoEdit" class="primary">Modifica dati</button></div><article class="corpo-card" id="distrettoView">Caricamento…</article></div>
         </div>
         <div id="lookSection" class="admin-tab-panel hidden">
           <div class="admin-section"><h3>Schermata di accesso</h3><p>Sfondo e loghi che vede chiunque apre l'app, anche senza account. Non usare foto con persone riconoscibili o informazioni interne, e usa stemmi istituzionali solo se autorizzati dall'ente.</p>
@@ -130,23 +134,26 @@
             <form id="pinForm"><div id="pinOff"><p class="note">Senza PIN, il blocco ti fa uscire dall'app. Con il PIN rientri con 6 cifre, solo su questo dispositivo.</p><div class="two"><label>Nuovo PIN<input id="pinNew" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><label>Ripeti PIN<input id="pinAgain" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label></div><button class="primary" type="submit">Attiva PIN</button></div>
             <div id="pinOn" hidden><div class="row"><button type="button" id="lockNow" class="primary">Blocca adesso</button><button type="button" id="pinRemove" class="secondary">Rimuovi PIN</button></div></div></form><p id="pinStatus" class="status" role="status"></p></div>
           <div class="box"><h3>Dispositivi collegati</h3><div id="deviceSessionList" class="device-session-list"><p class="muted">Caricamento dispositivi…</p></div><button type="button" id="refreshSessions" class="secondary">Aggiorna elenco</button></div>
-          <p class="note" style="text-align:center">Versione 70</p>
+          <p class="note" style="text-align:center">Versione 71</p>
         </div>
       </section>
       <section id="filesPane" class="panel pane hidden">
-        <div class="section-head"><div><h2>Archivio documenti</h2><p>File condivisi con gli utenti autorizzati.</p></div></div>
-        <form id="uploadForm" class="upload"><input id="fileInput" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.mp3,audio/mpeg" required><button class="secondary">Carica documento</button></form>
+        <div class="dochead"><button type="button" id="docBack" class="icon" aria-label="Torna a tutti i documenti" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="docTitle">Documenti</h2></div><p id="docHint"></p>
+        <div class="docbar"><button type="button" id="docUpload" class="primary">Carica documenti</button><button type="button" id="docFolderNew" class="secondary" hidden>Nuova cartella</button><button type="button" id="docFolderEdit" class="secondary" hidden>Modifica cartella</button></div>
+        <input id="fileInput" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.mp3,audio/mpeg" multiple hidden>
+        <input id="docSearch" type="search" placeholder="Cerca un documento o una cartella" aria-label="Cerca un documento o una cartella">
         <div id="fileList" class="list"><p class="muted">Caricamento…</p></div>
-      </section>
-    </section>
+      </section>    </section>
   </main>
   <footer>Accesso riservato · Comunicazioni VVF</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./assets/config.js"></script>
-  <script src="./assets/phone.js?v=70"></script>
-  <script src="./assets/chat.js?v=70"></script>
-  <script src="./assets/settings.js?v=70"></script>
-  <script src="./assets/look.js?v=70"></script>
-  <script src="./assets/app.js?v=70"></script>
+  <script src="./assets/phone.js?v=71"></script>
+  <script src="./assets/chat.js?v=71"></script>
+  <script src="./assets/settings.js?v=71"></script>
+  <script src="./assets/look.js?v=71"></script>
+  <script src="./assets/docs.js?v=71"></script>
+  <script src="./assets/org.js?v=71"></script>
+  <script src="./assets/app.js?v=71"></script>
 </body>
 </html>
