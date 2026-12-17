@@ -7,13 +7,14 @@
   <meta name="description" content="Comunicazioni riservate dell'Ispettore VVF">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./assets/app.css?v=53">
+  <link rel="stylesheet" href="./assets/app.css?v=60">
+  <link rel="stylesheet" href="./assets/chat.css?v=60">
   <title>Comunicazioni Ispettore VVF</title>
 </head>
 <body>
   <header class="topbar">
     <div class="brand"><img src="./assets/icon.svg" alt=""><div><strong>Comunicazioni</strong><small>Ispettore VVF</small></div></div>
-    <div class="topbar-actions"><button id="themeToggle" class="quiet" type="button" aria-label="Cambia tema">Tema scuro</button><button id="logout" class="quiet hidden">Esci</button></div>
+    <div class="topbar-actions"></div>
   </header>
   <main>
     <section id="loginView" class="panel login">
@@ -49,64 +50,14 @@
         <button type="button" id="acceptInspectorTransfer" class="primary">ACCETTA L'INVITO</button>
         <p id="candidateTransferStatus" class="status" role="status"></p>
       </section>
-      <details id="profileDetailsPanel" class="panel" style="margin-bottom:1rem"><summary>Modifica i miei dati</summary><form id="myProfileForm" class="compose"><label for="myProfileNome">Nome</label><input id="myProfileNome" maxlength="80" required><label for="myProfileCognome">Cognome</label><input id="myProfileCognome" maxlength="80" required><label for="myProfileCellulare">Cellulare</label><input id="myProfileCellulare" type="tel" maxlength="30"><label for="myProfileEmail">E-mail (non modificabile)</label><input id="myProfileEmail" type="email" disabled>
-<label for="pushPreviewToggle">Anteprima nelle notifiche</label><label class="group-posting-setting"><input id="pushPreviewToggle" type="checkbox"> Mostra il contenuto dei messaggi nelle notifiche push</label>
-<div class="inline-form"><button type="button" id="enablePush" class="secondary">Attiva notifiche push</button><button type="button" id="disablePush" class="secondary">Disattiva notifiche</button></div>
-<p id="pushStatus" class="status" role="status"></p>
-<label for="autoLockMinutes">Blocco automatico per inattività</label>
-<select id="autoLockMinutes"><option value="1">1 minuto</option><option value="5" selected>5 minuti</option><option value="10">10 minuti</option><option value="15">15 minuti</option><option value="30">30 minuti</option></select>
-<div class="inline-form"><button type="button" id="refreshSessions" class="secondary">Aggiorna dispositivi collegati</button></div>
-<div id="deviceSessionList" class="device-session-list"><p class="muted">Caricamento dispositivi…</p></div><button class="primary" type="submit">Salva i miei dati</button><p id="myProfileStatus" class="status" role="status"></p></form></details>
-      <nav id="appTabs" class="tabs" aria-label="Sezioni">
-        <button class="tab active" data-tab="messages">Chat</button>
-        <button class="tab" data-tab="official">Comunicazioni ufficiali</button>
-        <button class="tab" data-tab="files">Documenti</button>
-        <button class="tab hidden" id="adminTab" data-tab="admin">Pannello Ispettore / Vice Ispettore</button>
+      <nav id="appTabs" class="rail" aria-label="Sezioni">
+        <button class="tab active" data-tab="messages"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Chat</span><b id="chatBadge" class="badge" hidden></b></button>
+        <button class="tab" data-tab="official"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l8 5V5l-8 5zM18 9a4 4 0 010 6"/></svg><span>Ufficiali</span></button>
+        <button class="tab" data-tab="files"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg><span>Documenti</span></button>
+        <button class="tab hidden" id="adminTab" data-tab="admin"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0112 0M17 8v6M14 11h6"/></svg><span>Gestione</span></button>
+        <button class="tab" data-tab="settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/></svg><span>Impostazioni</span></button>
       </nav>
-      <section id="messagesPane" class="panel pane">
-        <div class="messenger-layout" id="messengerLayout">
-          <aside class="messenger-sidebar" aria-label="Elenco conversazioni">
-            <div class="messenger-sidebar-head">
-              <div><p class="eyebrow">MESSAGGI</p><h2>Conversazioni</h2><p>Le tue chat private e di gruppo.</p></div>
-            </div>
-            <div id="directChatTools" class="new-chat-tools direct-chat-tools">
-              <label for="directPersonSelect">Nuova chat privata</label>
-              <div class="inline-form"><select id="directPersonSelect" class="corpo-select"><option value="">Caricamento personale…</option></select><button id="startDirectChat" class="primary" type="button">Apri chat</button></div>
-              <p id="directChatStatus" class="status" role="status"></p>
-            </div>
-            <div id="newChatTools" class="new-chat-tools">
-              <label for="privateCorpoSelect">Apri chat privata con il Comandante del Corpo</label>
-              <div class="inline-form"><select id="privateCorpoSelect" class="corpo-select"><option value="">Caricamento Corpi…</option></select><button id="startPrivateChat" class="primary">Apri chat privata</button></div>
-              <button id="createAllGroup" class="secondary">Crea gruppo generale con tutti</button><details class="custom-group-tools"><summary>Nuovo gruppo</summary><form id="createGroupForm" class="group-create-form"><label for="groupName">Nome del gruppo</label><input id="groupName" maxlength="80" required placeholder="Nome gruppo"><label for="groupDescription">Descrizione</label><textarea id="groupDescription" maxlength="500" rows="2" placeholder="Descrizione del gruppo"></textarea><label for="groupPeopleSelect">Partecipanti</label><select id="groupPeopleSelect" multiple size="5" aria-label="Seleziona partecipanti"></select><button class="primary" type="submit">Crea gruppo</button></form></details>
-              <p id="newChatStatus" class="status" role="status"></p>
-            </div>
-            <label class="conversation-search-label" for="conversationSearch">Cerca conversazioni</label>
-            <input id="conversationSearch" class="conversation-search" type="search" placeholder="Nome o gruppo…">
-            <div id="conversationList" class="list"><p class="muted">Caricamento conversazioni…</p></div>
-          </aside>
-          <section id="chatPanel" class="chat hidden" aria-label="Conversazione">
-            <div class="chat-head">
-              <button id="backChats" class="text-button mobile-back">← Conversazioni</button>
-              <div class="chat-avatar" aria-hidden="true">💬</div>
-              <div class="chat-heading"><strong id="chatTitle">Seleziona una conversazione</strong><small id="chatSubtitle">Messaggistica riservata VVF</small><small id="chatPresence">Stato presenza in attesa</small><small id="typingIndicator" class="typing-indicator" aria-live="polite"></small><small id="voiceRecordingIndicator" class="voice-recording-indicator hidden" aria-live="polite"></small></div>
-            </div>
-            <details id="groupManagement" class="group-management hidden">
-              <summary>Partecipanti e permessi del gruppo</summary>
-              <div id="groupMemberList" class="group-member-list"><p class="muted">Caricamento partecipanti…</p></div>
-              <div id="groupAdminControls" class="group-admin-controls hidden">
-                <label for="groupAddPerson">Aggiungi partecipante</label>
-                <div class="inline-form"><select id="groupAddPerson"></select><button type="button" id="groupAddButton" class="secondary">Aggiungi</button></div>
-                <label class="group-posting-setting"><input type="checkbox" id="groupAdminsOnly"> Solo gli amministratori possono inviare messaggi</label>
-              </div>
-              <p id="groupManageStatus" class="status" role="status"></p>
-            </details>
-            <button type="button" id="pinnedMessage" class="pinned-message hidden"><span>📌 Messaggio fissato</span><strong id="pinnedMessageText"></strong></button>
-            <div class="chat-search-tools"><input id="messageSearch" type="search" placeholder="Cerca in questa chat…" aria-label="Cerca messaggi, persone e date"><label><input id="mediaOnlyToggle" type="checkbox"> Solo allegati</label><label><input id="savedOnlyToggle" type="checkbox"> Salvati</label></div><div id="messageList" class="message-list"><div class="chat-empty"><span>💬</span><strong>Le tue conversazioni</strong><p>Seleziona una chat per visualizzare i messaggi.</p></div></div>
-            <div id="replyPreview" class="reply-preview hidden"><div><small>Risposta a</small><strong id="replyPreviewText"></strong></div><button type="button" id="clearReply" aria-label="Annulla risposta">×</button></div>
-            <div id="attachmentPreview" class="attachment-preview hidden"></div><form id="sendMessage" class="send-row"><button type="button" id="attachFile" class="composer-tool" aria-label="Allega file">＋</button><input id="fileAttachment" type="file" accept="image/jpeg,image/png,application/pdf,audio/webm,audio/ogg,audio/mpeg,audio/mp4,audio/aac" multiple hidden><button type="button" id="recordVoice" class="composer-tool" aria-label="Registra messaggio vocale">🎙</button><button type="button" id="cancelVoice" class="composer-tool hidden" aria-label="Annulla registrazione">×</button><input id="messageText" maxlength="4000" placeholder="Scrivi un messaggio…"><button class="primary" type="submit">Invia</button></form><p id="chatSendStatus" class="chat-send-status" role="status"></p>
-          </section>
-        </div>
-      </section>
+      <section id="messagesPane" class="pane messenger"></section>
       <section id="officialPane" class="panel pane hidden">
         <div class="section-head"><div><h2>Comunicazioni ufficiali</h2><p>Avvisi dell'Ispettore.</p></div></div>
         <div id="officialList" class="list"><p class="muted">Caricamento…</p></div>
@@ -143,6 +94,17 @@
           <div class="admin-section"><h3>Conferme di lettura</h3><p>Controlla chi ha letto le comunicazioni ufficiali.</p><div id="receiptList" class="list"></div></div>
         </div>
       </section>
+      <section id="settingsPane" class="panel pane hidden">
+        <div class="section-head"><div><h2>Impostazioni</h2></div><div class="row"><button id="themeToggle" class="quiet" type="button" aria-label="Cambia tema">Tema scuro</button><button id="logout" class="quiet hidden">Esci</button></div></div>
+      <details id="profileDetailsPanel" class="plain" open><summary>I miei dati</summary><form id="myProfileForm" class="compose"><label for="myProfileNome">Nome</label><input id="myProfileNome" maxlength="80" required><label for="myProfileCognome">Cognome</label><input id="myProfileCognome" maxlength="80" required><label for="myProfileCellulare">Cellulare</label><input id="myProfileCellulare" type="tel" maxlength="30"><label for="myProfileEmail">E-mail (non modificabile)</label><input id="myProfileEmail" type="email" disabled>
+<label for="pushPreviewToggle">Anteprima nelle notifiche</label><label class="group-posting-setting"><input id="pushPreviewToggle" type="checkbox"> Mostra il contenuto dei messaggi nelle notifiche push</label>
+<div class="inline-form"><button type="button" id="enablePush" class="secondary">Attiva notifiche push</button><button type="button" id="disablePush" class="secondary">Disattiva notifiche</button></div>
+<p id="pushStatus" class="status" role="status"></p>
+<label for="autoLockMinutes">Blocco automatico per inattività</label>
+<select id="autoLockMinutes"><option value="1">1 minuto</option><option value="5" selected>5 minuti</option><option value="10">10 minuti</option><option value="15">15 minuti</option><option value="30">30 minuti</option></select>
+<div class="inline-form"><button type="button" id="refreshSessions" class="secondary">Aggiorna dispositivi collegati</button></div>
+<div id="deviceSessionList" class="device-session-list"><p class="muted">Caricamento dispositivi…</p></div><button class="primary" type="submit">Salva i miei dati</button><p id="myProfileStatus" class="status" role="status"></p></form></details>
+      </section>
       <section id="filesPane" class="panel pane hidden">
         <div class="section-head"><div><h2>Archivio documenti</h2><p>File condivisi con gli utenti autorizzati.</p></div></div>
         <form id="uploadForm" class="upload"><input id="fileInput" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.mp3,audio/mpeg" required><button class="secondary">Carica documento</button></form>
@@ -153,6 +115,7 @@
   <footer>Accesso riservato · Comunicazioni Ispettore VVF</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./assets/config.js"></script>
-  <script src="./assets/app.js?v=53"></script>
+  <script src="./assets/chat.js?v=60"></script>
+  <script src="./assets/app.js?v=60"></script>
 </body>
 </html>

@@ -1,0 +1,9 @@
+# Crea una pagina dimostrativa unica, con dati finti, dai file reali dell'app.
+import re,base64,sys
+r=lambda p:open(p,encoding="utf8").read()
+h=r("index.html"); icon="data:image/svg+xml;base64,"+base64.b64encode(r("assets/icon.svg").encode()).decode()
+h=re.sub(r'\s*<link rel="(manifest|icon|stylesheet)"[^>]*>','',h); h=re.sub(r'\s*<script src=.*?</script>','',h)
+js="".join("<script>"+r(p).replace("</script","<\\/script")+"</script>\n" for p in("demo/mock.js","assets/chat.js","assets/app.js"))
+h=h.replace("</head>","<style>"+r("assets/app.css")+r("assets/chat.css")+"</style></head>").replace("</body>",js+"</body>").replace("./assets/icon.svg",icon)
+h=h.replace("<title>Comunicazioni","<title>DEMO Comunicazioni")
+open(sys.argv[1],"w",encoding="utf8").write(h)
