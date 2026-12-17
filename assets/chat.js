@@ -123,7 +123,7 @@ window.VVFChat=(()=>{
   }
 
   /* ---------- conversazione ---------- */
-  function closeChat(){stopRec(true);if(room){sb.removeChannel(room);room=null;}S.active=null;root.classList.remove("open");document.body.classList.remove("chat-open");drawBoard();renderConvs();}
+  function closeChat(){stopRec(true);if(room){sb.removeChannel(room);room=null;}S.active=null;root.classList.remove("open");document.body.classList.remove("chat-open");drawBoard();renderConvs();window.VVFNav.sync();}
   // Spazio a destra quando nessuna chat e' aperta: comunicazioni ufficiali in evidenza.
   let notices=[],mayPin=false;
   function board(list,publisher){notices=list;mayPin=publisher;if(S&&!S.active)drawBoard();}
@@ -137,7 +137,7 @@ window.VVFChat=(()=>{
     let c=S.convs.find(x=>x.id===id);if(!c){await loadConvs();c=S.convs.find(x=>x.id===id);}if(!c)return toast("Chat non disponibile.");
     stopRec(true);if(room){sb.removeChannel(room);room=null;}
     Object.assign(S,{active:c,msgs:[],reply:null,files:[],pins:[],more:false,newFrom:c.unread?(c.last_read_at||"1970"):null});
-    root.classList.add("open");document.body.classList.add("chat-open");
+    root.classList.add("open");document.body.classList.add("chat-open");window.VVFNav.sync();
     $("#talk").innerHTML=`<header class="talk-head"><button class="icon back" id="back" aria-label="Torna alle chat">${ic("back")}</button><button class="who" id="who">${avChat(c)}<span><strong>${esc(titleOf(c))}</strong><small id="st" aria-live="polite"></small></span></button><button class="icon" id="tMore" aria-label="Opzioni chat">${ic("more")}</button></header>
       <button id="pin" class="pinbar" hidden></button><div id="msgs" class="msgs" tabindex="0" aria-label="Messaggi"><p class="hint">Caricamento…</p></div><button id="toEnd" class="icon to-end" hidden aria-label="Vai all'ultimo messaggio">${ic("down")}</button><div id="comp"></div>`;
     $("#back").onclick=closeChat;$("#who").onclick=info;$("#tMore").onclick=e=>convMenu(e.currentTarget,S.active);
@@ -365,5 +365,5 @@ window.VVFChat=(()=>{
     poll=setInterval(tick,45000);document.addEventListener("visibilitychange",visible);addEventListener("online",visible);
   }
   function stop(){clearInterval(poll);starting=false;document.removeEventListener("visibilitychange",visible);removeEventListener("online",visible);if(sb){db&&sb.removeChannel(db);room&&sb.removeChannel(room);}db=room=null;stopAudio();stopRec(true);document.querySelectorAll("dialog.modal,dialog.pdfbox,.menu").forEach(x=>x.remove());document.body.classList.remove("chat-open");if(root)root.innerHTML="";S=null;}
-  return{start,stop,open,board,refresh:()=>S&&Promise.all([loadPeople(),loadConvs()]),toast,get state(){return S;}};
+  return{start,stop,open,board,close:()=>S?.active&&closeChat(),refresh:()=>S&&Promise.all([loadPeople(),loadConvs()]),toast,get state(){return S;}};
 })();

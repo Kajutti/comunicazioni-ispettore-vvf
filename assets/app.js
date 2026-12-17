@@ -39,7 +39,7 @@
     $("welcomeTitle").textContent="Ciao"+(p.nome?", "+p.nome.trim().split(/\s+/)[0]:"");$("roleChip").textContent=ROLE[p.role]||"";
     window.VVFSettings.offline(p,t=>lockApp(t,true));
     if(window.VVFSettings.mustLock(p.id,autoLockMinutes))window.VVFSettings.lock();else window.VVFSettings.fresh();
-    resetAutoLockTimer();document.querySelector('.tab[data-tab="files"]').click();await loadFiles();
+    resetAutoLockTimer();document.querySelector('.tab[data-tab="files"]').click();await loadFiles();window.VVFNav.start();
     let trying=false;const back=async()=>{if(trying||document.querySelector("dialog[open]:not(.lock)"))return;trying=true;if(await window.VVFStore.reachable())location.reload();trying=false;};
     addEventListener("online",back);setInterval(back,10000);return true;
   }
@@ -300,6 +300,7 @@
     autoLockMinutes=Number(data.auto_lock_minutes)||5;
     $("autoLockMinutes").value=String(autoLockMinutes);
     if(restored&&window.VVFSettings.mustLock(profile.id,autoLockMinutes))window.VVFSettings.lock();else window.VVFSettings.fresh();
+    window.VVFNav.start();
     resetAutoLockTimer();
     await loadDeviceSessions();
   }
@@ -546,6 +547,7 @@
     );
     if(profile&&(b.dataset.tab==="official"||b.dataset.tab==="messages")&&!document.body.classList.contains("offline"))loadOfficial();
     if(profile&&b.dataset.tab==="files")window.VVFDocs.load();
+    window.VVFNav.sync();
   }));
 
   addEventListener("vvf-notice",e=>{const go=()=>document.querySelector('[data-notice="'+e.detail+'"]')?.scrollIntoView({block:"center"});go();setTimeout(go,900);});

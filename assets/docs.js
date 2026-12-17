@@ -56,6 +56,7 @@ window.VVFDocs=(()=>{
     }
   })().finally(()=>flushing=null);
   function draw(){
+    window.VVFNav.sync();
     const off=K.off()||!!when;
     const q=$("docSearch").value.trim().toLocaleLowerCase("it"),f=open===DONE?{id:DONE,nome:"Moduli compilati"}:folders.find(x=>x.id===open),name=id=>folders.find(x=>x.id===id)?.nome;
     $("docBack").hidden=!f;$("docTitle").textContent=f?f.nome:"Documenti";$("docFolderNew").hidden=off||!boss||!!f;$("docFolderEdit").hidden=off||!boss||!f||open===DONE;$("docUpload").hidden=off||open===DONE;$("docLink").hidden=off||!boss||open===DONE;status();
@@ -122,5 +123,5 @@ window.VVFDocs=(()=>{
     return load();
   }
   addEventListener("online",()=>{if(sb&&me&&document.body.classList.contains("in-app")&&!document.body.classList.contains("offline"))load();});
-  return{start,load:()=>sb&&load(),blob,enqueue,saved:()=>L,wipe:async()=>{busy&&(busy.stop=true);try{localStorage.removeItem(FLAG);}catch{}await K.clear("doc:");await K.clear("lista:");}};
+  return{start,folder:()=>open,go:id=>{open=id;draw();$("filesPane").scrollTop=0;},load:()=>sb&&load(),blob,enqueue,saved:()=>L,wipe:async()=>{busy&&(busy.stop=true);try{localStorage.removeItem(FLAG);}catch{}await K.clear("doc:");await K.clear("lista:");}};
 })();
