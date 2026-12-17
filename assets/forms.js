@@ -30,6 +30,8 @@ window.VVFForms=(()=>{
 
   /* ---- preparazione del modulo (Ispettore, Vice, Amministratore) ---- */
   const guess=s=>{s=s.toLowerCase();const r=[[/partita|p\.? ?iva|piva/,"corpo.partita_iva"],[/proprietar|richiedent|committent|cognome|nato|residen/,null],[/pec/,"corpo.pec"],[/comandante/,"comandante"],[/distretto|unione/,"distretto.nome"],[/corpo|caserma/,/indirizzo|sede/.test(s)?"corpo.indirizzo":/tel/.test(s)?"corpo.telefono":/mail/.test(s)?"corpo.email":/fiscale/.test(s)?"corpo.codice_fiscale":"corpo.nome"]].find(([k])=>k.test(s));return r?.[1]||null;};
+  const embedded=bytes=>{const m=new TextDecoder("latin1").decode(bytes).match(/\/VVFCampi\s*\(([A-Za-z0-9+/=]+)\)/);if(!m)return[];try{const c=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]),c=>c.charCodeAt(0))));return Array.isArray(c)?c:[];}catch{return[];}};
+  async function adopt(path,file){const c=embedded(new Uint8Array(await file.arrayBuffer()));if(!c.length)return false;must(await sb.rpc("save_campi",{p_path:path,p_campi:c}));return true;}
   async function importFields(pp){
     const out=[];
     for(let i=0;i<pp.length;i++)for(const a of await pp[i].pg.getAnnotations()){
@@ -43,7 +45,7 @@ window.VVFForms=(()=>{
     let dirty=false,adding=null,campi=[];const ui=full("Prepara modulo",()=>dirty);ui.body.textContent="Apertura del PDF…";
     let pp;try{const [bytes,row]=await Promise.all([fetchPdf("documenti",doc.path),sb.from("documenti_file").select("campi").eq("path",doc.path).maybeSingle()]);const pdf=await openPdf(bytes);await testEdit(bytes);
       const holder=el("div",{className:"pdfpages"});ui.body.replaceChildren(holder);pp=await pages(pdf,holder);campi=structuredClone(row.data?.campi||[]);
-      if(!campi.length){campi=await importFields(pp);if(campi.length){dirty=true;toast(`Trovati ${campi.length} campi nel PDF: controllali e salva.`);}}
+      if(!campi.length){campi=embedded(bytes);if(!campi.length)campi=await importFields(pp);if(campi.length){dirty=true;toast(`Trovati ${campi.length} campi nel PDF: controllali e salva.`);}}
     }catch(e){ui.body.textContent="Non riesco ad aprire questo PDF: "+why(e);return;}
     const tip=el("p",{className:"pdftip"}),pick=el("select"),add=el("button",{type:"button",className:"secondary",textContent:"Aggiungi campo"}),save=el("button",{type:"button",className:"primary",textContent:"Salva modulo"});
     pick.setAttribute("aria-label","Tipo di campo");pick.append(el("optgroup",{label:"Da compilare a mano"},...Object.entries(HAND).map(([value,textContent])=>el("option",{value,textContent}))),el("optgroup",{label:"Compilati dall'app"},...Object.entries(AUTO).map(([value,textContent])=>el("option",{value,textContent}))));
@@ -81,6 +83,12 @@ window.VVFForms=(()=>{
     try{const f=pdf.getForm();if(f.getFields().length)f.flatten();}catch{try{pdf.catalog.delete(PDFLib.PDFName.of("AcroForm"));}catch{}}
     const clean=s=>[...s.normalize("NFC").replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"')].map(c=>c==="\n"||known.has(c.codePointAt(0))?c:(c.normalize("NFD")[0]||"?")).map(c=>c==="\n"||known.has(c.codePointAt(0))?c:"?").join("");
     const wrap=(s,fs,w)=>s.split("\n").flatMap(line=>{const out=[];let cur="";for(const word of line.split(" ")){const t=cur?cur+" "+word:word;if(cur&&font.widthOfTextAtSize(t,fs)>w){out.push(cur);cur=word;}else cur=t;}return[...out,cur];});
+    // testo lungo distribuito sulle righe del modulo, rimpicciolito finche' ci sta
+    const rows=(pg,f,s,x,y,w,h,at,rotate)=>{
+      const rs=f.rs.map(([a,b,c,d])=>({x:x+a*w,y:y+b*h,w:c*w,h:d*h})),words=s.split(/\s+/);let fs=Math.min(11,rs[0].h*.82),out;
+      for(;;fs-=.25){out=rs.map(()=>"");let i=0;for(const t of words){while(i<rs.length-1&&out[i]&&font.widthOfTextAtSize(out[i]+" "+t,fs)>rs[i].w-4)i++;out[i]+=(out[i]?" ":"")+t;}if(fs<=4||rs.every((q,j)=>font.widthOfTextAtSize(out[j],fs)<=q.w-4))break;}
+      rs.forEach((q,j)=>out[j]&&pg.drawText(out[j],{...at(q.x+2,q.y+q.h/2+fs*.35),size:fs,font,color:ink,rotate}));
+    };
     const list=pdf.getPages();
     for(const f of campi){
       const v=val(f),pg=list[f.p];if(!pg||v==null||v===""||v===false)continue;
@@ -89,10 +97,10 @@ window.VVFForms=(()=>{
       const at=(a,c)=>R===90?{x:b.x+c,y:b.y+a}:R===180?{x:b.x+b.width-a,y:b.y+c}:R===270?{x:b.x+b.width-c,y:b.y+b.height-a}:{x:b.x+a,y:b.y+b.height-c},rotate=degrees(R);
       if(f.t==="firma"){if(!imgs.has(v))imgs.set(v,await pdf.embedPng(v));const i=imgs.get(v),k=Math.min(w/i.width,h/i.height),iw=i.width*k,ih=i.height*k;pg.drawImage(i,{...at(x+(w-iw)/2,y+h-(h-ih)/2),width:iw,height:ih,rotate});continue;}
       if(f.t==="check"){const fs=Math.min(h*1.1,w*1.3,16),tw=font.widthOfTextAtSize("X",fs);pg.drawText("X",{...at(x+(w-tw)/2,y+h/2+fs*.36),size:fs,font,color:ink,rotate});continue;}
-      const s=clean(String(v));let fs=Math.min(11,h*.82),lines=[s];
-      if(h>26||s.includes("\n")){fs=11;for(;;fs-=.5){lines=wrap(s,fs,w-4);if(fs<=5||(lines.length*fs*1.18<=h&&lines.every(l=>font.widthOfTextAtSize(l,fs)<=w-4)))break;}}
+      const s=clean((f.pre||"")+String(v));if(f.rs){rows(pg,f,s,x,y,w,h,at,rotate);continue;}let fs=Math.min(f.s||11,h*.82),lines=[s];
+      if((h>26&&!f.s)||s.includes("\n")||f.wr){fs=f.s||11;for(;;fs-=.5){lines=wrap(s,fs,w-4);if(fs<=5||(lines.length*fs*1.18<=h&&lines.every(l=>font.widthOfTextAtSize(l,fs)<=w-4)))break;}}
       else while(fs>5&&font.widthOfTextAtSize(s,fs)>w-3)fs-=.25;
-      const top=lines.length>1||h>26?y+fs:y+h/2+fs*.35;lines.forEach((l,i)=>pg.drawText(l,{...at(x+2,top+i*fs*1.18),size:fs,font,color:ink,rotate}));
+      const top=lines.length>1||(h>26&&!f.s)?y+fs:y+h/2+fs*.35;lines.forEach((l,i)=>pg.drawText(l,{...at(f.a==="c"?x+(w-font.widthOfTextAtSize(l,fs))/2:x+2,top+i*fs*1.18),size:fs,font,color:ink,rotate}));
     }
     pdf.setTitle(title);pdf.setProducer("Ispettore - Comunicazioni VVF");return pdf.save();
   }
@@ -128,10 +136,11 @@ window.VVFForms=(()=>{
       autoBox.hidden=!list.length&&corpi.length<2;
     }
     autos();
-    uniq.filter(([,f])=>!AUTO[f.t]).forEach(([k,f])=>{
+    let group="";uniq.filter(([,f])=>!AUTO[f.t]).forEach(([k,f])=>{
+      if(f.g&&f.g!==group&&f.t!=="firma")handBox.append(el("h4",{textContent:group=f.g}));
       if(f.t==="firma"){const b=el("button",{type:"button",className:"signhere",textContent:"Tocca per firmare"});b.onclick=async()=>{const s=await sign(f.l);if(!s)return;vals.set(k,s);dirty=true;b.replaceChildren(el("img",{src:s,alt:"Firma inserita"}));};inputs.set(k,b);signBox.append(el("label",{},f.l+(f.r?" *":"")),b);return;}
       let i;if(f.t==="check"){i=el("input",{type:"checkbox"});i.onchange=()=>{vals.set(k,i.checked);dirty=true;};handBox.append(el("label",{className:"check"},i," "+f.l));}
-      else{i=f.t==="data"?el("input",{type:"date"}):LONG(f)?el("textarea",{rows:3,maxLength:2000}):el("input",{maxLength:250});i.autocomplete="off";i.oninput=()=>{vals.set(k,f.t==="data"?(i.value?D(new Date(i.value+"T12:00")):""):i.value.trim());dirty=true;};handBox.append(el("label",{},f.l+(f.r?" *":""),i));}
+      else{i=f.t==="data"?el("input",{type:"date"}):LONG(f)?el("textarea",{rows:3,maxLength:2000}):el("input",{maxLength:250});if(f.m)i.maxLength=f.m;if(f.v&&f.t==="testo"){i.value=f.v;vals.set(k,f.v);}i.autocomplete="off";i.oninput=()=>{vals.set(k,f.t==="data"?(i.value?D(new Date(i.value+"T12:00")):""):i.value.trim());dirty=true;};handBox.append(el("label",{},f.l+(f.r?" *":""),i));}
       inputs.set(k,i);
     });
     form.oninput=()=>msg.textContent="";handBox.hidden=handBox.children.length<2;signBox.hidden=signBox.children.length<2;form.append(autoBox,handBox,signBox,msg);
@@ -167,5 +176,5 @@ window.VVFForms=(()=>{
       bar.append(...shareButtons(file));ui.bar.append(bar);await pages(doc,h);
     }catch(e){ui.body.textContent="Copia non disponibile: "+why(e);}
   }
-  return{start:(c,p)=>{sb=c;me=p;},prepare,compile,show};
+  return{adopt,start:(c,p)=>{sb=c;me=p;},prepare,compile,show};
 })();

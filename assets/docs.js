@@ -56,7 +56,7 @@ window.VVFDocs=(()=>{
       ["Elimina","Eliminare definitivamente «"+d.titolo+"»?",async()=>must(await sb.storage.from("documenti").remove([d.path]))]);
   }
   async function upload(files){
-    let ok=0;const b=$("docUpload"),to=open;b.disabled=true;
+    let ok=0,ready=false;const b=$("docUpload"),to=open;b.disabled=true;
     for(const f of files){
       b.textContent=`Caricamento ${ok+1} di ${files.length}…`;
       if(f.size>20971520){toast(`«${f.name}» supera i 20 MB.`);continue;}
@@ -64,8 +64,9 @@ window.VVFDocs=(()=>{
       const {error}=await sb.storage.from("documenti").upload(path,f,{upsert:false,contentType:f.type||(/\.mp3$/i.test(f.name)?"audio/mpeg":undefined)});
       if(error){toast(`«${f.name}» non caricato: ${error.message}`);continue;}
       const r=await sb.rpc("save_documento",{p_path:path,p_titolo:f.name,p_cartella:to});if(r.error)toast("Caricato, ma non messo nella cartella: "+r.error.message);ok++;
+      if(boss&&/\.pdf$/i.test(f.name))try{if(await window.VVFForms.adopt(path,f))ready=true;}catch(e){toast("Campi del modulo non salvati: "+e.message);}
     }
-    b.disabled=false;b.textContent="Carica documenti";if(ok)toast(ok===1?"Documento caricato.":ok+" documenti caricati.");load();
+    b.disabled=false;b.textContent="Carica documenti";if(ok)toast(ready?"Modulo caricato: è già pronto da compilare.":ok===1?"Documento caricato.":ok+" documenti caricati.");load();
   }
   function start(client,profile,manager){
     sb=client;me=profile;boss=manager;window.VVFForms.start(client,profile);open=null;$("docSearch").value="";
