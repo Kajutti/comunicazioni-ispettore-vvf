@@ -476,6 +476,7 @@
     ["messages","official","files","admin","settings"].forEach(x=>
       $(`${x}Pane`).classList.toggle("hidden",x!==b.dataset.tab)
     );
+    if(profile&&b.dataset.tab==="official")loadOfficial();
   }));
 
   const loadConversations=()=>window.VVFChat.refresh();
@@ -509,6 +510,16 @@
         const badge=document.createElement("small");
         badge.textContent="Conferme di lettura: "+count;
         article.append(badge);
+        if(isPublisher(profile.role)){
+          const del=document.createElement("button");del.className="danger";del.textContent="Cancella";
+          del.onclick=async()=>{
+            if(!confirm("Cancellare «"+n.title+"»? Sparirà dall'app per tutti, insieme alle conferme di lettura."))return;
+            del.disabled=true;const {error}=await sb.rpc("delete_official_notice",{p_id:n.id});
+            if(error){del.disabled=false;alert("Non cancellata: "+error.message);return;}
+            await Promise.allSettled([loadOfficial(),loadReceipts(),loadAdminStats()]);
+          };
+          article.append(del);
+        }
       }else{
         const button=document.createElement("button");
         button.className="secondary";
