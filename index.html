@@ -7,9 +7,9 @@
   <meta name="description" content="Comunicazioni riservate dell'Ispettore VVF">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./assets/app.css?v=61">
-  <link rel="stylesheet" href="./assets/chat.css?v=61">
-  <link rel="stylesheet" href="./assets/theme.css?v=61">
+  <link rel="stylesheet" href="./assets/app.css?v=62">
+  <link rel="stylesheet" href="./assets/chat.css?v=62">
+  <link rel="stylesheet" href="./assets/theme.css?v=62">
   <link rel="apple-touch-icon" href="./assets/icon-180.png">
   <title>Comunicazioni Ispettore VVF</title>
 </head>
@@ -28,6 +28,7 @@
         <button class="primary" type="submit">Accedi</button>
       </form>
       <button id="resetPassword" class="text-button">Password dimenticata?</button>
+      <button type="button" class="install text-button">Installa l'app</button>
       <p id="loginStatus" class="status" role="status"></p>
     </section>
 
@@ -66,23 +67,21 @@
         <div id="officialList" class="list"><p class="muted">Caricamento…</p></div>
         <form id="officialForm" class="compose hidden"><h3>Pubblica comunicazione</h3><input id="officialTitle" placeholder="Titolo" maxlength="180" required><textarea id="officialBody" placeholder="Testo della comunicazione" required></textarea><button class="primary">Pubblica</button></form>
       </section>
-      <section id="adminPane" class="panel pane hidden"><div class="section-head"><div><p class="eyebrow">AMMINISTRAZIONE</p><h2>Pannello di controllo Ispettore</h2><p>Gestione centralizzata di personale, Corpi e comunicazioni.</p></div></div><div class="admin-stats"><article class="stat-card"><span>Personale attivo</span><strong id="statActive">—</strong></article><article class="stat-card"><span>Account disattivati</span><strong id="statInactive">—</strong></article><article class="stat-card"><span>Corpi registrati</span><strong id="statCorpi">—</strong></article><article class="stat-card"><span>Comunicazioni</span><strong id="statNotices">—</strong></article></div>
+      <section id="adminPane" class="panel pane hidden"><div class="section-head"><div><p class="eyebrow">AMMINISTRAZIONE</p><h2>Gestione</h2><p>Gestione centralizzata di personale, Corpi e comunicazioni.</p></div></div><div class="admin-stats"><article class="stat-card"><span>Personale attivo</span><strong id="statActive">—</strong></article><article class="stat-card"><span>Account disattivati</span><strong id="statInactive">—</strong></article><article class="stat-card"><span>Corpi registrati</span><strong id="statCorpi">—</strong></article><article class="stat-card"><span>Comunicazioni</span><strong id="statNotices">—</strong></article></div>
         <nav class="admin-subtabs" aria-label="Sezioni amministrazione">
           <button type="button" class="admin-subtab active" data-admin-tab="personnelSection">Personale</button>
           <button type="button" class="admin-subtab" data-admin-tab="corpiSection">Corpi</button>
           <button type="button" class="admin-subtab" data-admin-tab="receiptsSection">Conferme di lettura</button>
         </nav>
         <div id="personnelSection" class="admin-tab-panel">
-          <div class="admin-section"><div class="section-head"><div><h2>Gestione personale</h2><p>Invita i Comandanti. Solo l’Ispettore può nominare un Vice Ispettore. L’assegnazione al Corpo si effettua nella scheda del Corpo.</p></div></div>
+          <div class="admin-section"><div class="section-head"><div><h2>Gestione personale</h2><p>Crea l’account e manda alla persona il link per attivarlo. L’assegnazione al Corpo si effettua nella scheda del Corpo.</p></div></div>
             <form id="personnelForm" class="compose">
               <input id="personNome" placeholder="Nome" required maxlength="80">
               <input id="personCognome" placeholder="Cognome" required maxlength="80">
-              <input id="personCellulare" type="tel" placeholder="Cellulare" required maxlength="30">
+              <input id="personCellulare" type="tel" placeholder="Cellulare (facoltativo)" maxlength="30">
               <input id="personEmail" type="email" placeholder="E-mail" required>
-              <label for="personPassword">Password iniziale (almeno 8 caratteri)</label>
-              <input id="personPassword" type="password" placeholder="Assegna una password iniziale" autocomplete="new-password" minlength="8" required>
-              <select id="personRole" required><option value="comandante">Comandante</option><option value="vice_ispettore">Vice Ispettore</option></select>
-              <button class="primary">Invia invito</button>
+              <select id="personRole" required><option value="comandante">Comandante</option><option value="vice_ispettore">Vice Ispettore</option><option value="ispettore">Ispettore</option></select>
+              <button class="primary">Crea account e link</button>
               <p id="personnelStatus" class="status" role="status"></p>
             </form>
             <div id="transferInspectorPanel" class="admin-section"><h3>Trasferimento incarico Ispettore</h3><p>Invita il successore a un indirizzo e-mail diverso. Il tuo account resta attivo. Il passaggio si completa soltanto dopo l'accettazione dell'invito, l'archiviazione o rimozione di tutte le tue chat private e la tua conferma esplicita. Solo dopo il nuovo Ispettore potrà eliminare il tuo account.</p><form id="transferInspectorForm" class="inline-form"><label for="transferInspectorEmail">Nuovo indirizzo e-mail</label><input id="transferInspectorEmail" type="email" autocomplete="email" placeholder="nuovo.ispettore@email.it" required><button class="danger" type="submit">INVIA INVITO AL SUCCESSORE</button></form><p id="transferInspectorStatus" class="status" role="status">Nessun trasferimento in corso.</p><button type="button" id="completeInspectorTransfer" class="primary hidden">HO COMPLETATO TUTTE LE OPERAZIONI</button><button type="button" id="deleteOutgoingInspector" class="danger hidden">ELIMINA ACCOUNT DEL PRECEDENTE ISPETTORE</button></div>
@@ -97,9 +96,9 @@
         </div>
       </section>
       <section id="settingsPane" class="panel pane hidden">
-        <div class="section-head"><h2>Impostazioni</h2><div class="row"><button id="themeToggle" class="secondary" type="button">Tema scuro</button><button id="logout" class="secondary hidden">Esci</button></div></div>
+        <div class="section-head"><h2>Impostazioni</h2><div class="row"><button id="themeToggle" class="secondary" type="button">Tema scuro</button><button type="button" class="install primary">Installa l'app</button><button id="logout" class="secondary hidden">Esci</button></div></div>
         <div id="profileDetailsPanel">
-          <form id="myProfileForm" class="box"><h3>Il mio profilo</h3>
+          <form id="myProfileForm" class="box"><h3>Il mio profilo <span id="myRole" class="chip"></span></h3>
             <div class="photo"><span id="myPhoto" class="av"></span><div><div class="row"><button type="button" id="photoPick" class="secondary">Scegli una foto</button><button type="button" id="photoDel" class="secondary" hidden>Togli</button></div><p id="photoStatus" class="status" role="status"></p></div><input id="photoFile" type="file" accept="image/*" hidden></div>
             <div class="two"><label>Nome<input id="myProfileNome" maxlength="80" required></label><label>Cognome<input id="myProfileCognome" maxlength="80" required></label><label>Cellulare<input id="myProfileCellulare" type="tel" maxlength="30"></label><label>E-mail (non modificabile)<input id="myProfileEmail" type="email" disabled></label></div>
             <button class="primary" type="submit">Salva profilo</button><p id="myProfileStatus" class="status" role="status"></p></form>
@@ -129,8 +128,8 @@
   <footer>Accesso riservato · Comunicazioni Ispettore VVF</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./assets/config.js"></script>
-  <script src="./assets/chat.js?v=61"></script>
-  <script src="./assets/settings.js?v=61"></script>
-  <script src="./assets/app.js?v=61"></script>
+  <script src="./assets/chat.js?v=62"></script>
+  <script src="./assets/settings.js?v=62"></script>
+  <script src="./assets/app.js?v=62"></script>
 </body>
 </html>

@@ -5,14 +5,19 @@
   let sb, profile;
   const say = (id, msg) => { $(id).textContent = msg || ""; };
   const normalizedRole = role => String(role || "").trim().toLowerCase();
-  const isManager = role => ["ispettore", "vice_ispettore"].includes(normalizedRole(role));
+  const isManager = role => ["ispettore", "vice_ispettore", "amministratore"].includes(normalizedRole(role));
+  const isPublisher = role => ["ispettore", "vice_ispettore"].includes(normalizedRole(role));
+  const ROLE = {ispettore:"Ispettore",vice_ispettore:"Vice Ispettore",comandante:"Comandante",ispettore_designato:"Ispettore designato",amministratore:"Amministratore tecnico"};
+  const isTop = () => ["ispettore","amministratore"].includes(profile?.role);
+  let inviteToken = null;
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   if (!configured || !window.supabase) { say("loginStatus","Configurazione Supabase da completare in assets/config.js."); return; }
   sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
 
   async function boot() {
     const hashParams = new URLSearchParams(location.hash.slice(1));
-    const setupType = hashParams.get("type");
+    inviteToken = hashParams.get("invito");
+    const setupType = inviteToken ? "invite" : hashParams.get("type");
     const authError = hashParams.get("error_description") || hashParams.get("error");
     if (authError) {
       $("loginView").classList.remove("hidden");
@@ -30,9 +35,9 @@
       $("passwordSetupView").classList.remove("hidden");
       $("passwordSetupTitle").textContent = setupType === "invite" ? "Completa l'attivazione" : "Imposta una nuova password";
       $("passwordSetupDescription").textContent = setupType === "invite"
-        ? "Indirizzo e-mail verificato. Scegli una password personale per attivare il tuo account."
+        ? "Scegli la tua password personale per attivare l'account. La conoscerai solo tu."
         : "Scegli una nuova password per il tuo account.";
-      if (!session) {
+      if (!session && !inviteToken) {
         $("passwordSetupForm").classList.add("hidden");
         say("passwordSetupStatus", "Collegamento non valido o scaduto. Chiedi all'amministratore di inviare un nuovo invito.");
       }
@@ -107,7 +112,7 @@
     remove.onclick=async()=>{
       if(!transfer.outgoing_user_id||!confirm("Confermi l'eliminazione definitiva dell'account del precedente Ispettore? Le sue chat private non saranno trasferite. I messaggi storici resteranno senza accesso al vecchio account."))return;
       remove.disabled=true;
-      const {data:result,error:deleteError}=await sb.functions.invoke("admin-delete-user",{body:{user_id:transfer.outgoing_user_id}});
+      const {data:result,error:deleteError}=await sb.functions.invoke("admin-users",{body:{action:"delete",user_id:transfer.outgoing_user_id}});
       remove.disabled=false;
       if(deleteError||result?.error){status.textContent="Eliminazione non riuscita: "+(result?.error||deleteError?.message||"errore");return;}
       status.textContent="Account precedente eliminato.";
@@ -300,7 +305,9 @@
     $("inspectorCandidatePanel")?.classList.add("hidden");
     await loadPushPreferences();
     const viceOption = $("personRole")?.querySelector('option[value="vice_ispettore"]');
-    if (viceOption) viceOption.disabled = profile.role !== "ispettore";
+    if (viceOption) viceOption.hidden = viceOption.disabled = !isTop();
+    const ispOption = $("personRole")?.querySelector('option[value="ispettore"]');
+    if (ispOption) ispOption.hidden = ispOption.disabled = profile.role !== "amministratore";
     if (isManager(profile.role) && (!profile.nome || profile.nome.trim().toLowerCase() === "ispettore")) {
       const nomeInserito = prompt("Benvenuto. Inserisci il tuo nome di battesimo per configurare il profilo:");
       if (!nomeInserito || !nomeInserito.trim()) {
@@ -320,8 +327,9 @@
     $("logout").classList.remove("hidden");
     const nomeDiBattesimo = (profile.nome || profile.display_name || "").trim().split(/\s+/)[0];
     $("welcomeTitle").textContent = nomeDiBattesimo && nomeDiBattesimo.toLowerCase() !== "ispettore" ? `Ciao, ${nomeDiBattesimo}` : "Ciao";
-    $("roleChip").textContent = profile.role === "ispettore" ? "ISPETTORE" : profile.role === "vice_ispettore" ? "VICE ISPETTORE" : profile.role === "ispettore_designato" ? "ISPETTORE DESIGNATO" : "COMANDANTE";
-    $("officialForm").classList.toggle("hidden",!isManager(profile.role));
+    $("roleChip").textContent = ROLE[profile.role] || "";
+    $("myRole").textContent = ROLE[profile.role] || "";
+    $("officialForm").classList.toggle("hidden",!isPublisher(profile.role));
     $("adminTab").classList.toggle("hidden",!isManager(profile.role));
     $("adminTab").setAttribute("aria-hidden",String(!isManager(profile.role)));
     $("transferInspectorPanel")?.classList.toggle("hidden",profile.role!=="ispettore");
@@ -388,6 +396,11 @@
     button.textContent = "Attivazione in corso…";
     say("passwordSetupStatus", "Salvataggio della password…");
     try {
+      if (inviteToken) {
+        const {error: tokenError} = await sb.auth.verifyOtp({token_hash: inviteToken, type: "invite"});
+        if (tokenError) {say("passwordSetupStatus", "Questo link è scaduto o già usato. Chiedi a chi ti ha invitato di mandartene uno nuovo."); return;}
+        inviteToken = null;
+      }
       const {error} = await sb.auth.updateUser({password});
       if (error) {
         say("passwordSetupStatus", "Password non salvata: " + error.message);
@@ -706,13 +719,24 @@
     const [maps,corpi]=await Promise.all([sb.from("profile_corpi").select("profile_id,corpo_id"),sb.from("corpi").select("id,nome")]);
     const corpoNames=new Map((corpi.data||[]).map(c=>[c.id,c.nome]));
     const assigned=new Map((maps.data||[]).map(m=>[m.profile_id,corpoNames.get(m.corpo_id)||""]));
+    const {data:wait}=await sb.rpc("pending_accounts");const pending=new Set(wait||[]);
     (data||[]).forEach(p=>{
       const row=document.createElement("div");
       row.className="list-item";
       const label=document.createElement("span");
       const nome=[p.nome,p.cognome].filter(Boolean).join(" ")||p.display_name||p.email||"Utente";
-      label.innerHTML="<strong>"+esc(nome)+"</strong><small>"+esc(p.email||"")+" · "+esc(p.cellulare||"Cellulare non inserito")+" · "+esc(assigned.get(p.id)||"Non assegnato")+" · "+esc(p.role==="vice_ispettore"?"Vice Ispettore":p.role==="ispettore"?"Ispettore":p.role==="ispettore_designato"?"Ispettore designato":"Comandante")+" · "+(p.is_active?"ATTIVO":"DISATTIVATO")+"</small>";
+      label.innerHTML="<strong>"+esc(nome)+"</strong><small>"+esc(p.email||"")+" · "+esc(p.cellulare||"Cellulare non inserito")+" · "+(p.role==="comandante"?esc(assigned.get(p.id)||"Nessun Corpo")+" · ":"")+esc(ROLE[p.role]||"")+" · "+(!p.is_active?"DISATTIVATO":pending.has(p.id)?"IN ATTESA DI ATTIVAZIONE":"ATTIVO")+"</small>";
       row.append(label);
+      if(pending.has(p.id)&&p.is_active){
+        const again=document.createElement("button");again.className="secondary";again.textContent="Nuovo link";
+        again.onclick=async()=>{again.disabled=true;try{showLink(nome,await adminCall({action:"relink",user_id:p.id}));}catch(e){alert("Link non creato: "+e.message);}again.disabled=false;};
+        row.append(again);
+      }
+      if(p.role==="amministratore"&&profile.role==="ispettore"&&p.is_active){
+        const off=document.createElement("button");off.className="danger";off.textContent="Revoca accesso tecnico";
+        off.onclick=async()=>{if(!confirm("Togliere l'accesso tecnico a "+nome+"? Non potrà più entrare nell'app."))return;const {error}=await sb.rpc("revoke_tech_admin",{p_user_id:p.id});if(error)alert(error.message);await loadPersonnel();};
+        row.append(off);
+      }
       // Modifica dati e ruolo: disponibile solo nel pannello dei profili amministrativi.
       if((p.role==="comandante" || p.role==="vice_ispettore") && p.is_active){
         const editor=document.createElement("details");
@@ -727,7 +751,7 @@
         form.elements.cellulare.value=p.cellulare||"";
         form.elements.email.value=p.email||"";
         form.elements.role.value=p.role;
-        if(profile.role!=="ispettore") form.elements.role.disabled=true;
+        if(!isTop()) form.elements.role.disabled=true;
         form.addEventListener("submit",async ev=>{
           ev.preventDefault();
           const nomeNuovo=form.elements.nome.value.trim();
@@ -738,7 +762,7 @@
           if(ruoloNuovo!==p.role && !confirm("Confermi la modifica del ruolo di "+nome+" in "+(ruoloNuovo==="vice_ispettore"?"Vice Ispettore":"Comandante")+"?"))return;
           const save=form.querySelector('button[type="submit"]');
           save.disabled=true;
-          const {data,error}=await sb.functions.invoke("admin-update-personnel",{body:{
+          const {data,error}=await sb.functions.invoke("admin-users",{body:{action:"update",
             user_id:p.id,nome:nomeNuovo,cognome:cognomeNuovo,
             cellulare:form.elements.cellulare.value.trim(),role:ruoloNuovo
           }});
@@ -769,12 +793,12 @@
         });
         row.append(removeBtn);
       }
-      if(p.role==="comandante" && p.id!==currentUserId && p.is_active && !p.account_deleted_at){
+      if((p.role==="comandante"||(p.role==="vice_ispettore"&&isTop())||(p.role==="ispettore"&&profile.role==="amministratore"&&pending.has(p.id))) && p.id!==currentUserId && p.is_active && !p.account_deleted_at){
         const deleteBtn=document.createElement("button"); deleteBtn.className="danger"; deleteBtn.textContent="Elimina";
         deleteBtn.addEventListener("click",async()=>{
           if(!confirm("ELIMINARE DEFINITIVAMENTE l’account di "+nome+"? L’accesso verrà cancellato, le chat private archiviate, il personale rimosso dalle conversazioni e dal Corpo. I messaggi storici resteranno conservati. L’operazione non è reversibile."))return;
           deleteBtn.disabled=true;
-          const {data,error}=await sb.functions.invoke("admin-delete-user",{body:{user_id:p.id}});
+          const {data,error}=await sb.functions.invoke("admin-users",{body:{action:"delete",user_id:p.id}});
           deleteBtn.disabled=false;
           if(error||data?.error){alert("Eliminazione non riuscita: "+(data?.error||error.message));return;}
           alert("Account eliminato. I messaggi storici sono conservati.");
@@ -797,13 +821,12 @@
     const email=$("transferInspectorEmail").value.trim();
     const button=$("transferInspectorForm").querySelector('button[type="submit"]');
     button.disabled=true;say("transferInspectorStatus","Invio invito al successore…");
-    const {data,error}=await sb.functions.invoke("admin-create-user",{body:{
-      nome:"Nuovo Ispettore",cognome:"Designato",cellulare:"",email,role:"ispettore_designato"
-    }});
-    button.disabled=false;
-    if(error||data?.error){say("transferInspectorStatus","Invito non riuscito: "+(data?.error||error?.message||"errore"));return;}
+    let link;
+    try{link=await adminCall({action:"create",nome:"Nuovo Ispettore",cognome:"Designato",email,role:"ispettore_designato"});}
+    catch(e){button.disabled=false;say("transferInspectorStatus","Invito non riuscito: "+e.message);return;}
+    button.disabled=false;showLink("nuovo Ispettore",link);
     $("transferInspectorForm").reset();
-    say("transferInspectorStatus","Invito inviato a "+email+". Il tuo account resta attivo fino alla conferma finale.");
+    say("transferInspectorStatus","Invito creato per "+email+". Il tuo account resta attivo fino alla conferma finale.");
     await loadInspectorTransferPanel();
     await loadPersonnel();
   });
@@ -811,21 +834,43 @@
   $("personnelForm").addEventListener("submit",async e=>{
     e.preventDefault();
     say("personnelStatus","Creazione account in corso…");
-    const payload={
-      nome:$("personNome").value.trim(),
-      cognome:$("personCognome").value.trim(),
-      cellulare:$("personCellulare").value.trim(),
-      email:$("personEmail").value.trim(),
-      password:$("personPassword").value,
-      role:$("personRole").value
-    };
-    const {data,error}=await sb.functions.invoke("admin-create-user",{body:payload});
-    if(error){say("personnelStatus","Errore: "+error.message);return;}
-    if(data?.error){say("personnelStatus","Errore: "+data.error);return;}
-    $("personnelForm").reset();
-    say("personnelStatus","Invito inviato a "+payload.email+".");
+    const nome=$("personNome").value.trim(),cognome=$("personCognome").value.trim(),button=$("personnelForm").querySelector("button");
+    button.disabled=true;
+    try{
+      const link=await adminCall({action:"create",nome,cognome,cellulare:$("personCellulare").value.trim(),email:$("personEmail").value.trim(),role:$("personRole").value});
+      $("personnelForm").reset();say("personnelStatus","Account creato. Manda il link a "+nome+".");showLink(nome+" "+cognome,link);
+    }catch(e){say("personnelStatus","Account non creato: "+e.message);}
+    button.disabled=false;
     await loadPersonnel();
   });
+
+  async function adminCall(body){
+    const {data,error}=await sb.functions.invoke("admin-users",{body});
+    if(error){let m=error.message;try{m=(await error.context.json()).error||m;}catch{}throw new Error(m);}
+    if(data?.error)throw new Error(data.error);
+    return data.link;
+  }
+  function showLink(nome,link){
+    const d=document.createElement("dialog");d.className="modal";
+    d.innerHTML='<header><h2>Link di attivazione</h2></header><div class="modal-body"><p>Manda questo link a <b></b>. Aprendolo sceglierà la propria password.</p><input readonly aria-label="Link di attivazione"><p class="note">Vale una volta sola e scade presto, di solito entro un\'ora. Se scade, premi «Nuovo link» accanto al nome nell\'elenco. Non darlo ad altri: chi lo apre attiva l\'account.</p><div class="row end"><button class="secondary" data-k="x">Chiudi</button><button class="secondary" data-k="c">Copia</button><button class="primary" data-k="s">Condividi</button></div></div>';
+    d.querySelector("b").textContent=nome;d.querySelector("input").value=link;if(!navigator.share)d.querySelector("[data-k=s]").remove();
+    d.onclose=()=>d.remove();
+    d.onclick=e=>{const k=e.target.dataset?.k;if(k==="x")d.close();
+      if(k==="c")navigator.clipboard.writeText(link).then(()=>window.VVFChat.toast("Link copiato."),()=>d.querySelector("input").select());
+      if(k==="s")navigator.share({title:"Comunicazioni Ispettore VVF",text:"Attiva il tuo account:",url:link}).catch(()=>{});};
+    document.body.append(d);d.showModal();
+  }
+
+  // Installazione sul telefono o sul computer
+  let installEvent=null;
+  const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+  document.querySelectorAll(".install").forEach(b=>{b.hidden=standalone;b.onclick=async()=>{
+    if(installEvent){installEvent.prompt();await installEvent.userChoice;installEvent=null;return;}
+    const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+    alert(ios?"Su iPhone e iPad: apri questa pagina in Safari, premi il pulsante Condividi (quadrato con la freccia) e scegli «Aggiungi alla schermata Home».":"Apri questa pagina in Chrome o Edge, apri il menu del browser e scegli «Installa app» o «Aggiungi a schermata Home».");
+  };});
+  addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvent=e;});
+  addEventListener("appinstalled",()=>document.querySelectorAll(".install").forEach(b=>b.hidden=true));
 
   boot();
 

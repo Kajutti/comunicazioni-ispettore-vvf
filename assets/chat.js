@@ -8,8 +8,8 @@ window.VVFChat=(()=>{
   const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
   let sb,me,S,root,db,room,poll,starting;
   const fresh=()=>({convs:[],people:new Map(),labels:{favorite:"Preferite",normal:"Normali",silent:"Silenziose"},filter:"all",active:null,msgs:[],react:new Map(),saved:new Set(),pins:[],reply:null,files:[],more:false,urls:new Map(),newFrom:null});
-  const manager=()=>["ispettore","vice_ispettore"].includes(me.role);
-  const roleName=r=>({ispettore:"Ispettore",vice_ispettore:"Vice Ispettore",comandante:"Comandante"}[r]||"");
+  const manager=()=>["ispettore","vice_ispettore","amministratore"].includes(me.role);
+  const roleName=r=>({ispettore:"Ispettore",vice_ispettore:"Vice Ispettore",comandante:"Comandante",amministratore:"Amministratore tecnico"}[r]||"");
   const person=id=>S.people.get(id);
   const nameOf=(id,fb)=>person(id)?.display_name||fb||"Utente";
   const titleOf=c=>c.kind==="direct"?(c.other_user_id?nameOf(c.other_user_id):c.title.replace(/^Chat · /,"").split(" / ").filter(n=>n!==nameOf(me.id)).join(" / ")||c.title):c.title;
