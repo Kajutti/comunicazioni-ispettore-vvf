@@ -46,3 +46,14 @@ body:not(.in-app) .topbar{background:none;box-shadow:none}body:not(.in-app) foot
 @media(max-width:760px){.rail .crest{display:none}.rail{background:var(--night)}.rail .badge{box-shadow:0 0 0 2px var(--night)}.rail .tab{font-size:12px}}
 .in-app .messenger.pane .empty p{color:#d4e1ec}
 @media(hover:none){.bub:not(.has-pic){padding-right:34px}.messenger .bub-more{background:none!important;opacity:.7}.has-pic .bub-more{background:#0d213599!important;color:#fff}}
+/* sfondo e loghi personalizzati */
+.logos{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px 26px}.logos:empty,.in-app #loginLogos{display:none}
+#loginLogos{max-width:760px;margin:0 auto 24px}#loginLogos img{height:clamp(58px,11vh,96px);max-width:210px;object-fit:contain;filter:drop-shadow(0 3px 10px #0007)}
+body:not(.in-app) #loginLogos:not(:empty)~.login{margin-top:0}
+html[data-foto] body:not(.in-app)::after,html[data-fotolock] .lock::before,.look-preview.has::before{inset:0;height:auto;background:linear-gradient(rgb(13 33 53/var(--velo)),rgb(13 33 53/var(--velo))),var(--foto) center/cover no-repeat}
+.look-preview{position:relative;isolation:isolate;overflow:hidden;border-radius:14px;aspect-ratio:16/9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5%;background:linear-gradient(180deg,#0d2135,#1e4262 55%,#c2603c 130%)}
+.look-preview::before{content:"";position:absolute;inset:auto 0 0;height:36%;z-index:-1;background:url(monti.svg) bottom/cover no-repeat}
+.look-preview .logos{gap:4%;max-width:80%}.look-preview .logos img{height:clamp(26px,6vw,54px);max-width:120px;object-fit:contain}.look-preview .mini{width:30%;background:#fffefb;color:#14212e;border-radius:10px;padding:3% 2%;text-align:center;font:700 clamp(10px,1.6vw,15px) "Barlow Semi Condensed",sans-serif}.look-preview .mini::after{content:"";display:block;height:9px;margin:9% 8% 0;border-radius:4px;background:var(--ember)}
+.look-logos{display:grid;gap:8px;margin-top:10px}.look-logos>div{display:flex;gap:8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:12px}.look-logos img{height:44px;width:110px;object-fit:contain;margin-right:auto;background:#8a97a3;border-radius:8px;padding:4px}
+#lookSection h4{margin:20px 0 8px;font-size:16px;color:var(--ink)}#lookDim{padding:0!important;border:0!important;accent-color:var(--ember)}.look-preview{margin-top:14px}
+@media(max-width:760px){body:not(.in-app)>main{padding-inline:14px}#loginLogos{gap:12px 18px}#loginLogos img{height:56px;max-width:130px}}button:disabled{opacity:.4;cursor:default}

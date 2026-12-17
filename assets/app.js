@@ -13,6 +13,7 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   if (!configured || !window.supabase) { say("loginStatus","Configurazione Supabase da completare in assets/config.js."); return; }
   sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+  const lookReady = window.VVFLook.start(sb).catch(() => {});
 
   async function boot() {
     const hashParams = new URLSearchParams(location.hash.slice(1));
@@ -343,6 +344,7 @@
     await startupTasks[0];
     await Promise.allSettled(startupTasks);
     if ($("myProfileForm")) { $("myProfileNome").value=profile.nome||""; $("myProfileCognome").value=profile.cognome||""; $("myProfileCellulare").value=profile.cellulare||""; $("myProfileEmail").value=profile.email||""; }
+    lookReady.then(()=>window.VVFLook.edit(isTop()));
     if(profile.role==="ispettore") await loadInspectorTransferPanel();
     const notificationUrl=new URLSearchParams(location.search);
     const requestedConversation=notificationUrl.get("conversation");
@@ -464,7 +466,7 @@
 
   document.querySelectorAll(".admin-subtab").forEach(b=>b.addEventListener("click",()=>{
     document.querySelectorAll(".admin-subtab").forEach(x=>x.classList.toggle("active",x===b));
-    ["personnelSection","corpiSection","receiptsSection"].forEach(id=>
+    ["personnelSection","corpiSection","receiptsSection","lookSection"].forEach(id=>
       $(id).classList.toggle("hidden",id!==b.dataset.adminTab)
     );
   }));
