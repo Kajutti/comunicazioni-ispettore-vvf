@@ -901,7 +901,14 @@
     document.querySelector('.tab[data-tab="'+(id?"messages":"official")+'"]')?.click();if(id)window.VVFChat.open(id);else loadOfficial();
   });
   if("serviceWorker" in navigator)
-    window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+    window.addEventListener("load",async()=>{
+      // Aggiornamento automatico: la nuova versione si carica da sola, ma mai mentre si sta scrivendo.
+      const had=!!navigator.serviceWorker.controller;let waiting=false;
+      const swap=()=>{if(waiting&&!document.getElementById("txt")?.value&&!document.querySelector(".recbar,.attached,dialog[open]"))location.reload();};
+      navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had){waiting=true;swap();}});
+      try{const reg=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});reg.update().catch(()=>{});
+        document.addEventListener("visibilitychange",()=>{if(!document.hidden)reg.update().catch(()=>{});swap();});}catch{}
+    });
 
 })();
 
