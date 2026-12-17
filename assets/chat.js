@@ -71,7 +71,7 @@ window.VVFChat=(()=>{
       <div class="searchbox">${ic("search")}<input id="q" type="search" placeholder="Cerca chat, persone o messaggi" aria-label="Cerca chat, persone o messaggi"><button class="text" id="qMore" aria-expanded="false">Filtri</button></div>
       <div id="qFilters" class="filters" hidden><label>Persona<select id="fWho"></select></label><label>Contenuto<select id="fType"><option value="">Tutto</option><option value="photo">Foto</option><option value="voice">Vocali</option><option value="file">Documenti</option><option value="link">Link</option></select></label><label>Dal<input id="fFrom" type="date"></label><label>Al<input id="fTo" type="date"></label><label class="check"><input id="fSaved" type="checkbox"> Solo messaggi salvati</label></div>
       <div id="chips" class="chips" role="group" aria-label="Categorie"></div><div id="convList" class="convs"><p class="hint">Caricamento chat…</p></div></aside>
-      <section class="talk" id="talk" aria-label="Conversazione"><div class="empty"><img src="./assets/stemma-192.png" alt=""><h2>Ispettore</h2><p>Scegli una chat dall'elenco oppure iniziane una nuova.</p></div></section>`;
+      <section class="talk" id="talk" aria-label="Conversazione"></section>`;drawBoard();
     $("#newChat").onclick=newChat;
     $("#qMore").onclick=e=>{const f=$("#qFilters");f.hidden=!f.hidden;e.target.setAttribute("aria-expanded",!f.hidden);if(!f.hidden)$("#fWho").innerHTML='<option value="">Chiunque</option>'+[...S.people.values()].map(p=>`<option value="${p.user_id}">${esc(p.user_id===me.id?"Io":p.display_name)}</option>`).join("");else{["fWho","fType","fFrom","fTo"].forEach(i=>$("#"+i).value="");$("#fSaved").checked=false;find();}};
     let t;const later=()=>{clearTimeout(t);t=setTimeout(find,250);};
@@ -123,7 +123,16 @@ window.VVFChat=(()=>{
   }
 
   /* ---------- conversazione ---------- */
-  function closeChat(){stopRec(true);if(room){sb.removeChannel(room);room=null;}S.active=null;root.classList.remove("open");document.body.classList.remove("chat-open");$("#talk").innerHTML='<div class="empty"><h2>Scegli una chat</h2><p>La trovi nell\'elenco.</p></div>';renderConvs();}
+  function closeChat(){stopRec(true);if(room){sb.removeChannel(room);room=null;}S.active=null;root.classList.remove("open");document.body.classList.remove("chat-open");drawBoard();renderConvs();}
+  // Spazio a destra quando nessuna chat e' aperta: comunicazioni ufficiali in evidenza.
+  let notices=[],mayPin=false;
+  function board(list,publisher){notices=list;mayPin=publisher;if(S&&!S.active)drawBoard();}
+  function drawBoard(){
+    const t=root&&root.querySelector("#talk");if(!t)return;
+    t.innerHTML=notices.length?`<div class="empty board"><header><img src="./assets/stemma-192.png" alt=""><div><h2>In evidenza</h2><p>Comunicazioni ufficiali</p></div></header><div class="notes">${notices.map(n=>`<button type="button" class="note-card" data-n="${esc(n.id)}"><strong>${esc(n.title)}</strong><span>${esc(n.body)}</span><small>${esc(new Date(n.created_at).toLocaleDateString("it-IT",{day:"numeric",month:"long",year:"numeric"}))} · ${esc(n.author_name||"Ispettore")}${n.todo?" · <b>Da confermare</b>":""}</small></button>`).join("")}</div></div>`
+      :`<div class="empty"><img src="./assets/stemma-192.png" alt=""><h2>Ispettore</h2><p>Scegli una chat dall'elenco oppure iniziane una nuova.</p>${mayPin?"<p>Le comunicazioni che metti in evidenza da Ufficiali compaiono qui.</p>":""}</div>`;
+    t.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{document.querySelector('.tab[data-tab="official"]').click();dispatchEvent(new CustomEvent("vvf-notice",{detail:b.dataset.n}));});
+  }
   async function open(id,msg,at){
     let c=S.convs.find(x=>x.id===id);if(!c){await loadConvs();c=S.convs.find(x=>x.id===id);}if(!c)return toast("Chat non disponibile.");
     stopRec(true);if(room){sb.removeChannel(room);room=null;}
@@ -356,5 +365,5 @@ window.VVFChat=(()=>{
     poll=setInterval(tick,45000);document.addEventListener("visibilitychange",visible);addEventListener("online",visible);
   }
   function stop(){clearInterval(poll);starting=false;document.removeEventListener("visibilitychange",visible);removeEventListener("online",visible);if(sb){db&&sb.removeChannel(db);room&&sb.removeChannel(room);}db=room=null;stopAudio();stopRec(true);document.querySelectorAll("dialog.modal,dialog.pdfbox,.menu").forEach(x=>x.remove());document.body.classList.remove("chat-open");if(root)root.innerHTML="";S=null;}
-  return{start,stop,open,refresh:()=>S&&Promise.all([loadPeople(),loadConvs()]),toast,get state(){return S;}};
+  return{start,stop,open,board,refresh:()=>S&&Promise.all([loadPeople(),loadConvs()]),toast,get state(){return S;}};
 })();

@@ -91,3 +91,15 @@ body.in-app{min-height:0!important}
 .docoff{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:10px 0;padding:10px 14px;border:1px dashed var(--line);border-radius:12px;font-size:15px}.docoff[hidden]{display:none}.docoff span{flex:1 1 180px}.docoff small{display:block;color:var(--mute)}.docoff button{border:0;border-radius:10px;padding:10px 14px;font:700 14px Barlow,sans-serif;cursor:pointer}
 .docrow.far .docopen{opacity:.5}.offline .tab:not([data-tab=files]){display:none}
 .pdfpages.zoomed{justify-items:start}.pdfbox .zoom{min-width:46px;font-size:20px;padding:8px 12px}.pdfbox .zoom+.zoom{margin-right:auto}.docimg{display:block;max-width:100%;margin:auto}.pdfbody audio{width:100%}
+/* comunicazioni in evidenza */
+.pin-tag{display:table;margin-bottom:6px;padding:3px 10px;border-radius:99px;background:var(--gold);color:#1d1503;font:700 12.500px Barlow,sans-serif}
+.empty.board{margin:0;width:100%;height:100%;overflow:auto;text-align:left;padding:36px clamp(20px,4vw,64px);position:relative}.empty.board header{display:flex;align-items:center;gap:16px;margin-bottom:22px}.empty.board header img{width:60px;margin:0;border-radius:14px}.messenger .empty.board h2{margin:0}.messenger .empty.board header p{margin:0}
+.notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px;align-items:start}
+.messenger .note-card{display:flex;flex-direction:column;gap:8px;width:100%;height:auto;text-align:left;background:var(--card);color:var(--ink);border:0;border-top:4px solid var(--gold);border-radius:14px;padding:16px 18px;box-shadow:0 10px 28px #0005;cursor:pointer;font:inherit}.note-card strong{font:700 20px "Barlow Semi Condensed",Barlow,sans-serif;overflow-wrap:anywhere}.note-card span{white-space:pre-line;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:8;overflow-wrap:anywhere;font-size:16px;line-height:1.45}.note-card small{color:var(--mute);font-size:13.500px}.note-card b{color:var(--red)}
+/* solo computer: elenco piu' largo, niente testi tagliati (anche con "Sito desktop" il telefono resta com'e') */
+@media(min-width:761px){
+ html:not(.phone) .in-app #appView{grid-template-columns:98px minmax(0,1fr)}
+ html:not(.phone) .messenger{grid-template-columns:clamp(320px,31vw,480px) minmax(0,1fr)}
+ html:not(.phone) .chips{flex-wrap:wrap;overflow:visible}
+ html:not(.phone) .conv-bot>span:first-child{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+}

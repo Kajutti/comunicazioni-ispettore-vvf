@@ -544,10 +544,12 @@
     ["messages","official","files","admin","settings"].forEach(x=>
       $(`${x}Pane`).classList.toggle("hidden",x!==b.dataset.tab)
     );
-    if(profile&&b.dataset.tab==="official")loadOfficial();
+    if(profile&&(b.dataset.tab==="official"||b.dataset.tab==="messages")&&!document.body.classList.contains("offline"))loadOfficial();
     if(profile&&b.dataset.tab==="files")window.VVFDocs.load();
   }));
 
+  addEventListener("vvf-notice",e=>{const go=()=>document.querySelector('[data-notice="'+e.detail+'"]')?.scrollIntoView({block:"center"});go();setTimeout(go,900);});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&profile&&profile.role!=="ispettore_designato"&&navigator.onLine&&!document.body.classList.contains("offline"))loadOfficial();});
   const loadConversations=()=>window.VVFChat.refresh();
   async function loadOfficial(){
     const {data,error}=await sb.from("official_notices")
@@ -561,11 +563,16 @@
       .select("notice_id,user_id,read_at");
     if(receiptError){el.textContent="Impossibile caricare le conferme di lettura: "+receiptError.message;return;}
     const mine=new Set((receipts||[]).filter(r=>r.user_id===me).map(r=>r.notice_id));
+    const {data:pinRows}=await sb.from("notice_pins").select("notice_id,pinned_at");if(!profile)return;
+    const pins=new Map((pinRows||[]).map(x=>[x.notice_id,x.pinned_at])),sorted=[...(data||[])].sort((a,b)=>pins.has(b.id)-pins.has(a.id));
+    const confirms=!isManager(profile.role);
+    window.VVFChat.board(sorted.filter(n=>pins.has(n.id)).map(n=>({...n,todo:confirms&&!mine.has(n.id)})),isPublisher(profile.role));
     el.innerHTML="";
-    (data||[]).forEach(n=>{
+    sorted.forEach(n=>{
       const article=document.createElement("article");
-      article.className="list-item";
+      article.className="list-item"+(pins.has(n.id)?" pinned":"");article.dataset.notice=n.id;
       const content=document.createElement("div");
+      if(pins.has(n.id)){const tag=document.createElement("span");tag.className="pin-tag";tag.textContent="In evidenza";content.append(tag);}
       const title=document.createElement("strong");
       title.textContent=n.title;
       const body=document.createElement("p");
@@ -580,6 +587,9 @@
         badge.textContent="Conferme di lettura: "+count;
         article.append(badge);
         if(isPublisher(profile.role)){
+          const on=!pins.has(n.id),pin=document.createElement("button");pin.className="secondary";pin.textContent=on?"Metti in evidenza":"Togli dall'evidenza";
+          pin.onclick=async()=>{pin.disabled=true;const {error}=await sb.rpc("pin_notice",{p_id:n.id,p_on:on});if(error){pin.disabled=false;alert(error.message);return;}await loadOfficial();};
+          article.append(pin);
           const del=document.createElement("button");del.className="danger";del.textContent="Cancella";
           del.onclick=async()=>{
             if(!confirm("Cancellare «"+n.title+"»? Sparirà dall'app per tutti, insieme alle conferme di lettura."))return;
