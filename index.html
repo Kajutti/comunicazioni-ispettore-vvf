@@ -7,9 +7,9 @@
   <meta name="description" content="Comunicazioni riservate dell'Ispettore VVF">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/stemma-192.png" type="image/png">
-  <link rel="stylesheet" href="./assets/app.css?v=76">
-  <link rel="stylesheet" href="./assets/chat.css?v=76">
-  <link rel="stylesheet" href="./assets/theme.css?v=76">
+  <link rel="stylesheet" href="./assets/app.css?v=77">
+  <link rel="stylesheet" href="./assets/chat.css?v=77">
+  <link rel="stylesheet" href="./assets/theme.css?v=77">
   <link rel="apple-touch-icon" href="./assets/stemma-180.png">
   <meta name="apple-mobile-web-app-title" content="Ispettore">
   <title>Ispettore</title>
@@ -86,6 +86,9 @@
               <input id="personCognome" placeholder="Cognome" required maxlength="80">
               <input id="personCellulare" type="tel" placeholder="Cellulare (facoltativo)" maxlength="30">
               <input id="personEmail" type="email" placeholder="E-mail" required>
+              <input id="personIndirizzo" placeholder="Indirizzo (facoltativo)" aria-label="Indirizzo" maxlength="250" autocomplete="off">
+              <input id="personPec" type="email" placeholder="PEC (facoltativa)" aria-label="PEC" maxlength="200" autocomplete="off">
+              <input id="personCf" placeholder="Codice fiscale (facoltativo)" aria-label="Codice fiscale" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false">
               <select id="personRole" required><option value="comandante">Comandante</option><option value="vice_ispettore">Vice Ispettore</option><option value="ispettore">Ispettore</option></select>
               <button class="primary">Crea account e link</button>
               <p id="personnelStatus" class="status" role="status"></p>
@@ -118,7 +121,7 @@
         <div id="profileDetailsPanel">
           <form id="myProfileForm" class="box"><h3>Il mio profilo <span id="myRole" class="chip"></span></h3>
             <div class="photo"><span id="myPhoto" class="av"></span><div><div class="row"><button type="button" id="photoPick" class="secondary">Scegli una foto</button><button type="button" id="photoDel" class="secondary" hidden>Togli</button></div><p id="photoStatus" class="status" role="status"></p></div><input id="photoFile" type="file" accept="image/*" hidden></div>
-            <div class="two"><label>Nome<input id="myProfileNome" maxlength="80" required></label><label>Cognome<input id="myProfileCognome" maxlength="80" required></label><label>Cellulare<input id="myProfileCellulare" type="tel" maxlength="30"></label><label>E-mail (non modificabile)<input id="myProfileEmail" type="email" disabled></label></div>
+            <div class="two"><label>Nome<input id="myProfileNome" maxlength="80" required></label><label>Cognome<input id="myProfileCognome" maxlength="80" required></label><label>Cellulare<input id="myProfileCellulare" type="tel" maxlength="30"></label><label>E-mail (non modificabile)<input id="myProfileEmail" type="email" disabled></label><label>Indirizzo<input id="myProfileIndirizzo" maxlength="250" autocomplete="street-address"></label><label>PEC<input id="myProfilePec" type="email" maxlength="200"></label><label>Codice fiscale<input id="myProfileCf" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false"></label></div>
             <button class="primary" type="submit">Salva profilo</button><p id="myProfileStatus" class="status" role="status"></p></form>
           <form id="privacyForm" class="box"><h3>Privacy e categorie</h3>
             <label>Chi vede quando sono online e il mio ultimo accesso<select id="presenceWho"><option value="all">Tutti</option><option value="managers">Solo Ispettore e Vice Ispettore</option><option value="nobody">Nessuno</option></select></label>
@@ -134,7 +137,7 @@
             <form id="pinForm"><div id="pinOff"><p class="note">Senza PIN, il blocco ti fa uscire dall'app. Con il PIN rientri con 6 cifre, solo su questo dispositivo.</p><div class="two"><label>Nuovo PIN<input id="pinNew" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><label>Ripeti PIN<input id="pinAgain" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label></div><button class="primary" type="submit">Attiva PIN</button></div>
             <div id="pinOn" hidden><div class="row"><button type="button" id="lockNow" class="primary">Blocca adesso</button><button type="button" id="pinRemove" class="secondary">Rimuovi PIN</button></div></div></form><p id="pinStatus" class="status" role="status"></p></div>
           <div class="box"><h3>Dispositivi collegati</h3><div id="deviceSessionList" class="device-session-list"><p class="muted">Caricamento dispositivi…</p></div><button type="button" id="refreshSessions" class="secondary">Aggiorna elenco</button></div>
-          <p class="note" style="text-align:center">Versione 76</p>
+          <p class="note" style="text-align:center">Versione 77</p>
         </div>
       </section>
       <section id="filesPane" class="panel pane hidden">
@@ -150,14 +153,14 @@
   <footer>Accesso riservato · Comunicazioni VVF</footer>
   <script src="./assets/vendor/supabase.js"></script>
   <script src="./assets/config.js"></script>
-  <script src="./assets/phone.js?v=76"></script>
-  <script src="./assets/chat.js?v=76"></script>
-  <script src="./assets/settings.js?v=76"></script>
-  <script src="./assets/look.js?v=76"></script>
-  <script src="./assets/store.js?v=76"></script>
-  <script src="./assets/forms.js?v=76"></script>
-  <script src="./assets/docs.js?v=76"></script>
-  <script src="./assets/org.js?v=76"></script>
-  <script src="./assets/app.js?v=76"></script>
+  <script src="./assets/phone.js?v=77"></script>
+  <script src="./assets/chat.js?v=77"></script>
+  <script src="./assets/settings.js?v=77"></script>
+  <script src="./assets/look.js?v=77"></script>
+  <script src="./assets/store.js?v=77"></script>
+  <script src="./assets/forms.js?v=77"></script>
+  <script src="./assets/docs.js?v=77"></script>
+  <script src="./assets/org.js?v=77"></script>
+  <script src="./assets/app.js?v=77"></script>
 </body>
 </html>

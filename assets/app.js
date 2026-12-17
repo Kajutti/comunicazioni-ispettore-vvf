@@ -322,7 +322,7 @@
       say("loginStatus","Sessione non valida o revocata. Accedi nuovamente.");
       return;
     }
-    const {data,error} = await sb.from("profiles").select("display_name,nome,cognome,cellulare,email,role,is_active,account_deleted_at").eq("id",user.id).single();
+    const {data,error} = await sb.from("profiles").select("display_name,nome,cognome,cellulare,indirizzo,pec,codice_fiscale,email,role,is_active,account_deleted_at").eq("id",user.id).single();
     if (error || !data || !data.is_active) {
       await sb.auth.signOut();
       say("loginStatus","Account non attivo o profilo non configurato. Contatta l'amministratore.");
@@ -390,7 +390,7 @@
     // Un errore in una sezione non deve bloccare il caricamento delle altre.
     await startupTasks[0];
     await Promise.allSettled(startupTasks);
-    if ($("myProfileForm")) { $("myProfileNome").value=profile.nome||""; $("myProfileCognome").value=profile.cognome||""; $("myProfileCellulare").value=profile.cellulare||""; $("myProfileEmail").value=profile.email||""; }
+    if ($("myProfileForm")) { $("myProfileNome").value=profile.nome||""; $("myProfileCognome").value=profile.cognome||""; $("myProfileCellulare").value=profile.cellulare||""; $("myProfileEmail").value=profile.email||"";$("myProfileIndirizzo").value=profile.indirizzo||"";$("myProfilePec").value=profile.pec||"";$("myProfileCf").value=profile.codice_fiscale||""; }
     lookReady.then(()=>window.VVFLook.edit(isTop()));
     if(profile.role==="ispettore") await loadInspectorTransferPanel();
     const notificationUrl=new URLSearchParams(location.search);
@@ -468,13 +468,30 @@
     }
   });
 
+  // Codice fiscale: formato e lettera di controllo, per intercettare gli errori di battitura.
+  function cfOk(s){
+    if(!/^[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-EHLMPRST][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]$/.test(s))return false;
+    const odd=[1,0,5,7,9,13,15,17,19,21,2,4,18,20,11,3,6,8,12,14,16,10,22,25,24,23];let n=0;
+    for(let i=0;i<15;i++){const c=s.charCodeAt(i),v=c<58?c-48:c-65;n+=i%2?v:odd[v];}
+    return s.charCodeAt(15)-65===n%26;
+  }
+  function personData(address,pec,cf){
+    const d={indirizzo:address.value.trim(),pec:pec.value.trim().toLowerCase(),codice_fiscale:cf.value.replace(/\s/g,"").toUpperCase()};
+    if(d.pec&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.pec)){pec.focus();throw new Error("controlla l'indirizzo PEC.");}
+    if(d.codice_fiscale&&!cfOk(d.codice_fiscale)){cf.focus();throw new Error("il codice fiscale non è corretto: ricontrolla lettere e numeri.");}
+    return d;
+  }
+  async function savePerson(id,d){const {error}=await sb.rpc("save_dati_persona",{p_id:id,p_indirizzo:d.indirizzo,p_pec:d.pec,p_codice_fiscale:d.codice_fiscale});if(error)throw error;}
+
   $("myProfileForm")?.addEventListener("submit",async e=>{
     e.preventDefault();
+    let more;try{more=personData($("myProfileIndirizzo"),$("myProfilePec"),$("myProfileCf"));}catch(x){say("myProfileStatus","Non salvato: "+x.message);return;}
     const button=$("myProfileForm").querySelector("button[type=submit]");
     button.disabled=true;
     const {error}=await sb.rpc("update_my_profile_data",{p_nome:$("myProfileNome").value.trim(),p_cognome:$("myProfileCognome").value.trim(),p_cellulare:$("myProfileCellulare").value.trim()});
+    let failed=error;if(!failed)try{await savePerson(profile.id,more);Object.assign(profile,more);$("myProfileCf").value=more.codice_fiscale;$("myProfilePec").value=more.pec;}catch(x){failed=x;}
     button.disabled=false;
-    if(error){say("myProfileStatus","Salvataggio non riuscito: "+error.message);return;}
+    if(failed){say("myProfileStatus","Salvataggio non riuscito: "+failed.message);return;}
     profile.nome=$("myProfileNome").value.trim(); profile.cognome=$("myProfileCognome").value.trim(); profile.cellulare=$("myProfileCellulare").value.trim();
     $("welcomeTitle").textContent="Ciao, "+profile.nome;
     say("myProfileStatus","Dati personali aggiornati.");
@@ -719,7 +736,7 @@
     el.innerHTML='<p class="muted">Caricamento del personale…</p>';
     try {
     const {data,error}=await sb.from("profiles")
-      .select("id,display_name,nome,cognome,email,cellulare,is_active,role,account_deleted_at")
+      .select("id,display_name,nome,cognome,email,cellulare,indirizzo,pec,codice_fiscale,is_active,role,account_deleted_at")
       .is("account_deleted_at",null)
       .order("cognome");
     if(error){el.textContent=error.message;return;}
@@ -756,11 +773,12 @@
         summary.textContent="Modifica dati";
         const form=document.createElement("form");
         form.className="compose";
-        form.innerHTML='<label>Nome</label><input name="nome" maxlength="80" required><label>Cognome</label><input name="cognome" maxlength="80" required><label>Cellulare</label><input name="cellulare" type="tel" maxlength="30"><label>E-mail (non modificabile da qui)</label><input name="email" type="email" disabled><label>Ruolo</label><select name="role" required><option value="comandante">Comandante</option><option value="vice_ispettore">Vice Ispettore</option></select><button class="primary" type="submit">Salva modifiche</button>';
+        form.innerHTML='<label>Nome</label><input name="nome" maxlength="80" required><label>Cognome</label><input name="cognome" maxlength="80" required><label>Cellulare</label><input name="cellulare" type="tel" maxlength="30"><label>Indirizzo</label><input name="indirizzo" maxlength="250" autocomplete="off"><label>PEC</label><input name="pec" type="email" maxlength="200" autocomplete="off"><label>Codice fiscale</label><input name="codice_fiscale" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false"><label>E-mail (non modificabile da qui)</label><input name="email" type="email" disabled><label>Ruolo</label><select name="role" required><option value="comandante">Comandante</option><option value="vice_ispettore">Vice Ispettore</option></select><button class="primary" type="submit">Salva modifiche</button>';
         form.elements.nome.value=p.nome||"";
         form.elements.cognome.value=p.cognome||"";
         form.elements.cellulare.value=p.cellulare||"";
         form.elements.email.value=p.email||"";
+        for(const k of ["indirizzo","pec","codice_fiscale"])form.elements[k].value=p[k]||"";
         form.elements.role.value=p.role;
         if(!isTop()) form.elements.role.disabled=true;
         form.addEventListener("submit",async ev=>{
@@ -771,6 +789,7 @@
           if(!nomeNuovo||!cognomeNuovo){alert("Nome e cognome sono obbligatori.");return;}
           if(!["comandante","vice_ispettore"].includes(ruoloNuovo)){alert("Ruolo non valido.");return;}
           if(ruoloNuovo!==p.role && !confirm("Confermi la modifica del ruolo di "+nome+" in "+(ruoloNuovo==="vice_ispettore"?"Vice Ispettore":"Comandante")+"?"))return;
+          let more;try{more=personData(form.elements.indirizzo,form.elements.pec,form.elements.codice_fiscale);}catch(x){alert("Non salvato: "+x.message);return;}
           const save=form.querySelector('button[type="submit"]');
           save.disabled=true;
           const {data,error}=await sb.functions.invoke("admin-users",{body:{action:"update",
@@ -779,6 +798,7 @@
           }});
           save.disabled=false;
           if(error||data?.error){let detail=data?.error||error?.message||"Errore sconosciuto"; if(error?.context?.json){try{const body=await error.context.json();detail=body.error||body.message||detail;}catch{}} alert("Modifica non riuscita: "+detail);return;}
+          try{await savePerson(p.id,more);}catch(x){alert("Nome e ruolo salvati, ma non indirizzo, PEC e codice fiscale: "+x.message);return;}
           await loadPersonnel();
         });
         editor.append(summary,form);
@@ -844,12 +864,16 @@
 
   $("personnelForm").addEventListener("submit",async e=>{
     e.preventDefault();
+    let more;try{more=personData($("personIndirizzo"),$("personPec"),$("personCf"));}catch(x){say("personnelStatus","Account non creato: "+x.message);return;}
+    const mail=$("personEmail").value.trim().toLowerCase();
     say("personnelStatus","Creazione account in corso…");
     const nome=$("personNome").value.trim(),cognome=$("personCognome").value.trim(),button=$("personnelForm").querySelector("button");
     button.disabled=true;
     try{
       const link=await adminCall({action:"create",nome,cognome,cellulare:$("personCellulare").value.trim(),email:$("personEmail").value.trim(),role:$("personRole").value});
-      $("personnelForm").reset();say("personnelStatus","Account creato. Manda il link a "+nome+".");showLink(nome+" "+cognome,link);
+      let note="";
+      if(more.indirizzo||more.pec||more.codice_fiscale)try{const {data,error}=await sb.from("profiles").select("id").eq("email",mail).is("account_deleted_at",null).single();if(error)throw error;await savePerson(data.id,more);}catch(x){note=" Indirizzo, PEC e codice fiscale non sono stati salvati: inseriscili da «Modifica dati».";}
+      $("personnelForm").reset();say("personnelStatus","Account creato. Manda il link a "+nome+"."+note);showLink(nome+" "+cognome,link);
     }catch(e){say("personnelStatus","Account non creato: "+e.message);}
     button.disabled=false;
     await loadPersonnel();
