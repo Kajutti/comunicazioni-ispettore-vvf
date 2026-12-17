@@ -3,23 +3,28 @@ window.VVFDocs=(()=>{
   const $=id=>document.getElementById(id),el=(t,x={},...k)=>{const e=Object.assign(document.createElement(t),x);e.append(...k);return e;};
   const svg=p=>{const s=el("span",{className:"dic"});s.innerHTML=`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;return s;};
   const FOLDER='<path d="M3 6h6l2 2h10v11H3z"/>',FILE='<path d="M6 3h8l5 5v13H6zM14 3v5h5"/>';
-  let sb,me,boss,folders=[],docs=[],open=null;
+  let sb,me,boss,folders=[],docs=[],done=[],open=null;const DONE="moduli-compilati";
   const size=b=>!b?"":b>1048576?(b/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(b/1024))+" kB",toast=t=>window.VVFChat.toast(t);
   async function load(){
-    const [a,b]=await Promise.all([sb.from("documenti_cartelle").select("id,nome").order("nome"),sb.rpc("list_documenti")]);
+    const [a,b,c]=await Promise.all([sb.from("documenti_cartelle").select("id,nome").order("nome"),sb.rpc("list_documenti"),sb.from("moduli_compilati").select("path,titolo,corpo_nome,autore_nome,created_at").order("created_at",{ascending:false})]);
     if(a.error||b.error){$("fileList").textContent="Impossibile caricare i documenti: "+(a.error||b.error).message;return;}
-    folders=a.data;docs=b.data;if(open&&!folders.some(f=>f.id===open))open=null;draw();
+    folders=a.data;docs=b.data;done=c.data||[];if(open&&open!==DONE&&!folders.some(f=>f.id===open))open=null;draw();
   }
   function draw(){
-    const q=$("docSearch").value.trim().toLocaleLowerCase("it"),f=folders.find(x=>x.id===open),name=id=>folders.find(x=>x.id===id)?.nome;
-    $("docBack").hidden=!f;$("docTitle").textContent=f?f.nome:"Documenti";$("docFolderNew").hidden=!boss||!!f;$("docFolderEdit").hidden=!boss||!f;
-    $("docHint").textContent=f?"I documenti che carichi qui finiscono in questa cartella.":"I file sono visibili a tutti gli utenti dell'app.";
+    const q=$("docSearch").value.trim().toLocaleLowerCase("it"),f=open===DONE?{id:DONE,nome:"Moduli compilati"}:folders.find(x=>x.id===open),name=id=>folders.find(x=>x.id===id)?.nome;
+    $("docBack").hidden=!f;$("docTitle").textContent=f?f.nome:"Documenti";$("docFolderNew").hidden=!boss||!!f;$("docFolderEdit").hidden=!boss||!f||open===DONE;$("docUpload").hidden=open===DONE;
+    $("docHint").textContent=open===DONE?"Ogni copia la vedono solo chi l'ha compilata, l'Ispettore e il Vice.":f?"I documenti che carichi qui finiscono in questa cartella.":"I file sono visibili a tutti gli utenti dell'app.";
     const list=[];
+    const copy=m=>{const b=el("button",{type:"button",className:"docrow"},svg(FILE),el("span",{},el("strong",{textContent:m.titolo}),el("small",{textContent:[new Date(m.created_at).toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"}),m.autore_nome].filter(Boolean).join(" · ")})));b.onclick=()=>window.VVFForms.show(m,["ispettore","vice_ispettore"].includes(me.role));return b;};
+    const hit=m=>(m.titolo+" "+(m.corpo_nome||"")+" "+(m.autore_nome||"")).toLocaleLowerCase("it").includes(q);
+    if(open===DONE||(!f&&q))list.push(...done.filter(m=>!q||hit(m)).map(copy));
+    if(!f&&!q&&done.length){const b=el("button",{type:"button",className:"docrow"},svg(FOLDER),el("span",{},el("strong",{textContent:"Moduli compilati"}),el("small",{textContent:done.length===1?"1 copia":done.length+" copie"})));b.onclick=()=>{open=DONE;draw();$("filesPane").scrollTop=0;};list.push(b);}
     if(!f&&!q)for(const x of folders){const n=docs.filter(d=>d.cartella_id===x.id).length;const b=el("button",{type:"button",className:"docrow"},svg(FOLDER),el("span",{},el("strong",{textContent:x.nome}),el("small",{textContent:n===1?"1 documento":n+" documenti"})));b.onclick=()=>{open=x.id;draw();$("filesPane").scrollTop=0;};list.push(b);}
     if(q&&!f)folders.filter(x=>x.nome.toLocaleLowerCase("it").includes(q)).forEach(x=>{const b=el("button",{type:"button",className:"docrow"},svg(FOLDER),el("span",{},el("strong",{textContent:x.nome}),el("small",{textContent:"Cartella"})));b.onclick=()=>{$("docSearch").value="";open=x.id;draw();};list.push(b);});
-    docs.filter(d=>(q?d.titolo.toLocaleLowerCase("it").includes(q)&&(!f||d.cartella_id===f.id):(d.cartella_id||null)===(f?.id||null))).forEach(d=>{
+    (open===DONE?[]:docs).filter(d=>(q?d.titolo.toLocaleLowerCase("it").includes(q)&&(!f||d.cartella_id===f.id):(d.cartella_id||null)===(f?.id||null))).forEach(d=>{
       const b=el("button",{type:"button",className:"docopen"},svg(FILE),el("span",{},el("strong",{textContent:d.titolo}),el("small",{textContent:[q&&name(d.cartella_id),new Date(d.created_at).toLocaleDateString("it-IT"),size(d.bytes),d.autore].filter(Boolean).join(" · ")})));
       b.onclick=()=>view(d);const row=el("div",{className:"docrow"},b);
+      if(d.modulo){const c=el("button",{type:"button",className:"go-fill",textContent:"Compila"});c.setAttribute("aria-label","Compila "+d.titolo);c.onclick=()=>window.VVFForms.compile(d);row.append(c);}
       if(boss||d.mio){const m=el("button",{type:"button",className:"icon",textContent:"⋮"});m.setAttribute("aria-label","Gestisci "+d.titolo);m.onclick=()=>edit(d);row.append(m);}
       list.push(row);
     });
@@ -46,7 +51,8 @@ window.VVFDocs=(()=>{
   }
   function edit(d){
     const t=el("input",{value:d.titolo,maxLength:200,required:true}),s=el("select",{},el("option",{value:"",textContent:"Nessuna cartella"}),...folders.map(f=>el("option",{value:f.id,textContent:f.nome,selected:f.id===d.cartella_id})));
-    dialog("Documento",[el("label",{},"Nome",t),el("label",{},"Cartella",s)],"Salva",async()=>must(await sb.rpc("save_documento",{p_path:d.path,p_titolo:t.value,p_cartella:s.value||null})),
+    const extra=[];if(boss&&/\.pdf$/i.test(d.path)){const p=el("button",{type:"button",className:"secondary",textContent:d.modulo?"Modifica i campi del modulo":"Prepara come modulo da compilare"});p.onclick=()=>{p.closest("dialog").close();window.VVFForms.prepare(d);};extra.push(el("div",{className:"row"},p));}
+    dialog("Documento",[el("label",{},"Nome",t),el("label",{},"Cartella",s),...extra],"Salva",async()=>must(await sb.rpc("save_documento",{p_path:d.path,p_titolo:t.value,p_cartella:s.value||null})),
       ["Elimina","Eliminare definitivamente «"+d.titolo+"»?",async()=>must(await sb.storage.from("documenti").remove([d.path]))]);
   }
   async function upload(files){
@@ -62,7 +68,7 @@ window.VVFDocs=(()=>{
     b.disabled=false;b.textContent="Carica documenti";if(ok)toast(ok===1?"Documento caricato.":ok+" documenti caricati.");load();
   }
   function start(client,profile,manager){
-    sb=client;me=profile;boss=manager;open=null;$("docSearch").value="";
+    sb=client;me=profile;boss=manager;window.VVFForms.start(client,profile);open=null;$("docSearch").value="";
     $("docSearch").oninput=draw;$("docBack").onclick=()=>{open=null;draw();};$("docFolderNew").onclick=()=>folder();$("docFolderEdit").onclick=()=>folder(folders.find(f=>f.id===open));
     $("docUpload").onclick=()=>$("fileInput").click();$("fileInput").onchange=e=>{const f=[...e.target.files];e.target.value="";if(f.length)upload(f);};
     return load();

@@ -29,7 +29,7 @@ window.VVFSettings=(()=>{
   function showPin(){const on=!!pin();$("pinOff").hidden=on;$("pinOn").hidden=!on;$("pinNew").value=$("pinAgain").value="";}
   function lock(){
     if(!me||!pin())return false;if(box)return true;
-    ls.set("vvf-locked",me.id);document.querySelectorAll("dialog.modal,.menu").forEach(x=>x.remove());
+    ls.set("vvf-locked",me.id);document.querySelectorAll("dialog.modal,dialog.pdfbox,.menu").forEach(x=>x.remove());
     box=document.createElement("dialog");box.className="lock";
     box.innerHTML='<form><img src="'+document.querySelector(".brand img").src+'" alt=""><h2>App bloccata</h2><label for="pinTry">Inserisci il PIN</label><input id="pinTry" type="password" inputmode="numeric" autocomplete="off" maxlength="6" required><button class="primary">Sblocca</button><p class="status" id="pinMsg" role="alert"></p><button type="button" class="text-button" id="pinForgot">PIN dimenticato? Esci e usa la password</button></form>';
     const dlg=box;dlg.oncancel=e=>e.preventDefault();dlg.onclose=()=>{if(box===dlg&&dlg.isConnected)dlg.showModal();};

@@ -1,0 +1,171 @@
+/* Moduli PDF: preparazione dei campi, compilazione con i dati del Corpo, firma sullo schermo, copia e condivisione. */
+window.VVFForms=(()=>{
+  const el=(t,x={},...k)=>{const e=Object.assign(document.createElement(t),x);e.append(...k);return e;};
+  const V=new URL("./assets/vendor/",document.baseURI).href;
+  // Campi compilati da soli con i dati registrati in Gestione.
+  const AUTO={"corpo.nome":"Nome del Corpo","corpo.indirizzo":"Indirizzo del Corpo","corpo.telefono":"Telefono del Corpo","corpo.email":"E-mail del Corpo","corpo.pec":"PEC del Corpo","corpo.partita_iva":"Partita IVA del Corpo","corpo.codice_fiscale":"Codice fiscale del Corpo","comandante":"Nome del Comandante","comandante.telefono":"Telefono del Comandante","distretto.nome":"Nome del Distretto","oggi":"Data di oggi","ora":"Ora attuale"};
+  const HAND={testo:"Testo da scrivere",data:"Data da scegliere",check:"Casella da barrare",firma:"Firma"};
+  const SIZE={check:[.025,.018],firma:[.32,.06],data:[.16,.02],oggi:[.16,.02],ora:[.1,.02]};
+  let sb,me,libs;
+  const must=({data,error})=>{if(error)throw error;return data;},toast=t=>window.VVFChat.toast(t);
+  const script=s=>new Promise((ok,no)=>document.head.append(el("script",{src:s,onload:ok,onerror:()=>no(new Error("Componente PDF non caricato: controlla la connessione."))})));
+  const load=()=>libs||=(async()=>{const [p]=await Promise.all([import(V+"pdf.js"),window.PDFLib||script(V+"pdf-lib.min.js")]);p.GlobalWorkerOptions.workerSrc=V+"pdf.worker.js";return p;})().catch(e=>{libs=null;throw e;});
+  const openPdf=async bytes=>{const p=await load();return p.getDocument({data:bytes.slice(0),isEvalSupported:false,standardFontDataUrl:V+"fonts/"}).promise;};
+  async function fetchPdf(bucket,path){return new Uint8Array(await must(await sb.storage.from(bucket).download(path)).arrayBuffer());}
+
+  /* ---- finestra a tutto schermo ---- */
+  function full(title,guard){
+    const d=el("dialog",{className:"pdfbox"}),x=el("button",{type:"button",className:"icon",textContent:"✕"}),body=el("div",{className:"pdfbody"}),bar=el("footer"),h=el("h2",{textContent:title});
+    x.setAttribute("aria-label","Chiudi");const quit=()=>{if(!guard()||confirm("Chiudere? Quello che non hai salvato andrà perso."))d.close();};
+    x.onclick=quit;d.oncancel=e=>{e.preventDefault();quit();};d.onclose=()=>d.remove();d.append(el("header",{},h,x),body,bar);document.body.append(d);d.showModal();return{d,body,bar,h};
+  }
+  async function pages(doc,into){
+    const out=[];into.replaceChildren();
+    for(let n=1;n<=doc.numPages;n++){
+      const pg=await doc.getPage(n),v=pg.getViewport({scale:1}),k=Math.min(2.2,Math.max(1.4,900/v.width)),vp=pg.getViewport({scale:k}),c=el("canvas",{width:Math.round(vp.width),height:Math.round(vp.height)}),w=el("div",{className:"pdfpage"},c);
+      into.append(w);await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;out.push({w,pg,v});
+    }
+    return out;
+  }
+
+  /* ---- preparazione del modulo (Ispettore, Vice, Amministratore) ---- */
+  const guess=s=>{s=s.toLowerCase();const r=[[/partita|p\.? ?iva|piva/,"corpo.partita_iva"],[/proprietar|richiedent|committent|cognome|nato|residen/,null],[/pec/,"corpo.pec"],[/comandante/,"comandante"],[/distretto|unione/,"distretto.nome"],[/corpo|caserma/,/indirizzo|sede/.test(s)?"corpo.indirizzo":/tel/.test(s)?"corpo.telefono":/mail/.test(s)?"corpo.email":/fiscale/.test(s)?"corpo.codice_fiscale":"corpo.nome"]].find(([k])=>k.test(s));return r?.[1]||null;};
+  async function importFields(pp){
+    const out=[];
+    for(let i=0;i<pp.length;i++)for(const a of await pp[i].pg.getAnnotations()){
+      if(a.subtype!=="Widget"||a.hidden||a.pushButton)continue;const q=pp[i].v.convertToViewportRectangle(a.rect),W=pp[i].v.width,H=pp[i].v.height,l=(a.alternativeText||a.fieldName||"Campo").replace(/[_.]+/g," ").trim().slice(0,80);
+      const t=a.fieldType==="Sig"||/firma/i.test(l)?"firma":a.checkBox||a.radioButton?"check":guess(l)||(/^data\b/i.test(l)?"data":"testo");
+      out.push({t,l:AUTO[t]||l,p:i,x:Math.min(q[0],q[2])/W,y:Math.min(q[1],q[3])/H,w:Math.abs(q[2]-q[0])/W,h:Math.abs(q[3]-q[1])/H});
+    }
+    return out;
+  }
+  async function prepare(doc){
+    let dirty=false,adding=null,campi=[];const ui=full("Prepara modulo",()=>dirty);ui.body.textContent="Apertura del PDF…";
+    let pp;try{const [bytes,row]=await Promise.all([fetchPdf("documenti",doc.path),sb.from("documenti_file").select("campi").eq("path",doc.path).maybeSingle()]);const pdf=await openPdf(bytes);await testEdit(bytes);
+      const holder=el("div",{className:"pdfpages"});ui.body.replaceChildren(holder);pp=await pages(pdf,holder);campi=structuredClone(row.data?.campi||[]);
+      if(!campi.length){campi=await importFields(pp);if(campi.length){dirty=true;toast(`Trovati ${campi.length} campi nel PDF: controllali e salva.`);}}
+    }catch(e){ui.body.textContent="Non riesco ad aprire questo PDF: "+why(e);return;}
+    const tip=el("p",{className:"pdftip"}),pick=el("select"),add=el("button",{type:"button",className:"secondary",textContent:"Aggiungi campo"}),save=el("button",{type:"button",className:"primary",textContent:"Salva modulo"});
+    pick.setAttribute("aria-label","Tipo di campo");pick.append(el("optgroup",{label:"Da compilare a mano"},...Object.entries(HAND).map(([value,textContent])=>el("option",{value,textContent}))),el("optgroup",{label:"Compilati dall'app"},...Object.entries(AUTO).map(([value,textContent])=>el("option",{value,textContent}))));
+    const help=()=>{tip.textContent=adding?"Ora tocca il foglio sulla riga, dove deve iniziare la scritta.":"Scegli il tipo e premi «Aggiungi campo». Trascina un campo per spostarlo, dall'angolo per ingrandirlo, toccalo per rinominarlo o toglierlo.";ui.d.classList.toggle("adding",!!adding);};
+    ui.bar.append(tip,el("div",{className:"row"},pick,add,save));help();
+    const place=(e,f)=>Object.assign(e.style,{left:f.x*100+"%",top:f.y*100+"%",width:f.w*100+"%",height:f.h*100+"%"});
+    function draw(){
+      pp.forEach(({w})=>w.querySelectorAll(".campo").forEach(x=>x.remove()));
+      campi.forEach(f=>{if(!pp[f.p])return;const g=el("i"),b=el("div",{className:"campo "+(AUTO[f.t]?"auto":f.t),tabIndex:0},el("span",{textContent:f.l}),g);b.setAttribute("role","button");b.setAttribute("aria-label","Campo "+f.l);place(b,f);pp[f.p].w.append(b);
+        b.onkeydown=e=>{if(e.key==="Enter")props(f);};
+        b.onpointerdown=e=>{e.preventDefault();e.stopPropagation();const r=pp[f.p].w.getBoundingClientRect(),o={...f},size=e.target===g;let moved=false;b.setPointerCapture(e.pointerId);
+          b.onpointermove=m=>{const dx=(m.clientX-e.clientX)/r.width,dy=(m.clientY-e.clientY)/r.height;if(!moved&&Math.hypot(m.clientX-e.clientX,m.clientY-e.clientY)<6)return;moved=dirty=true;
+            if(size){f.w=Math.min(1-f.x,Math.max(.015,o.w+dx));f.h=Math.min(1-f.y,Math.max(.01,o.h+dy));}else{f.x=Math.min(1-f.w,Math.max(0,o.x+dx));f.y=Math.min(1-f.h,Math.max(0,o.y+dy));}place(b,f);};
+          b.onpointerup=b.onpointercancel=()=>{b.onpointermove=b.onpointerup=b.onpointercancel=null;if(!moved)props(f);};};});
+    }
+    function props(f){
+      const m=el("dialog",{className:"modal"}),l=el("input",{value:f.l,maxLength:80}),s=pick.cloneNode(true),r=el("input",{type:"checkbox",checked:!!f.r}),ok=el("button",{className:"primary",textContent:"Fatto"}),del=el("button",{type:"button",className:"danger",textContent:"Togli campo"});s.value=f.t;
+      const la=el("label",{},"Nome del campo, come lo leggerà il Comandante",l),rq=el("label",{className:"check"},r," Obbligatorio"),sync=()=>{la.hidden=!!AUTO[s.value];rq.hidden=!!AUTO[s.value]||s.value==="check";};s.onchange=sync;sync();
+      const form=el("form",{},el("label",{},"Tipo",s),la,rq,el("div",{className:"row end"},del,ok));
+      form.onsubmit=e=>{e.preventDefault();f.t=s.value;f.l=AUTO[f.t]||l.value.trim()||HAND[f.t];f.r=r.checked&&!AUTO[f.t]&&f.t!=="check";dirty=true;m.close();draw();};del.onclick=()=>{campi.splice(campi.indexOf(f),1);dirty=true;m.close();draw();};
+      m.onclose=()=>m.remove();m.append(el("header",{},el("h2",{textContent:"Campo"})),el("div",{className:"modal-body"},form));document.body.append(m);m.showModal();if(!AUTO[f.t])l.select();
+    }
+    add.onclick=()=>{adding=adding?null:pick.value;add.textContent=adding?"Annulla":"Aggiungi campo";help();};
+    pp.forEach(({w},p)=>w.onclick=e=>{if(!adding||e.target.closest(".campo"))return;const r=w.getBoundingClientRect(),[W,H]=SIZE[adding]||[.34,.02],t=adding,f={t,l:AUTO[t]||HAND[t],p,w:W,h:H,x:Math.min(1-W,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1-H,Math.max(0,(e.clientY-r.top)/r.height-(t==="check"?H/2:H)))};
+      campi.push(f);dirty=true;adding=null;add.textContent="Aggiungi campo";help();draw();if(!AUTO[t])props(f);});
+    save.onclick=async()=>{save.disabled=true;try{must(await sb.rpc("save_campi",{p_path:doc.path,p_campi:campi}));dirty=false;ui.d.close();toast(campi.length?"Modulo pronto: ora si può compilare.":"Campi tolti.");window.VVFDocs.load();}catch(e){toast("Non salvato: "+e.message);save.disabled=false;}};
+    draw();
+  }
+  const why=e=>/encrypt|password/i.test(e?.message||e?.name||"")?"è protetto da password. Serve una copia senza protezione.":e?.message||"file non leggibile";
+  const testEdit=bytes=>PDFLib.PDFDocument.load(bytes);
+
+  /* ---- scrittura nel PDF ---- */
+  async function build(bytes,campi,val,title){
+    const {PDFDocument,StandardFonts,rgb,degrees}=PDFLib,pdf=await PDFDocument.load(bytes),font=await pdf.embedFont(StandardFonts.Helvetica),ink=rgb(.05,.1,.35),known=new Set(font.getCharacterSet()),imgs=new Map();
+    try{const f=pdf.getForm();if(f.getFields().length)f.flatten();}catch{try{pdf.catalog.delete(PDFLib.PDFName.of("AcroForm"));}catch{}}
+    const clean=s=>[...s.normalize("NFC").replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"')].map(c=>c==="\n"||known.has(c.codePointAt(0))?c:(c.normalize("NFD")[0]||"?")).map(c=>c==="\n"||known.has(c.codePointAt(0))?c:"?").join("");
+    const wrap=(s,fs,w)=>s.split("\n").flatMap(line=>{const out=[];let cur="";for(const word of line.split(" ")){const t=cur?cur+" "+word:word;if(cur&&font.widthOfTextAtSize(t,fs)>w){out.push(cur);cur=word;}else cur=t;}return[...out,cur];});
+    const list=pdf.getPages();
+    for(const f of campi){
+      const v=val(f),pg=list[f.p];if(!pg||v==null||v===""||v===false)continue;
+      const b=pg.getCropBox(),R=((pg.getRotation().angle%360)+360)%360,side=R%180!==0,W=side?b.height:b.width,H=side?b.width:b.height,x=f.x*W,y=f.y*H,w=f.w*W,h=f.h*H;
+      // dal foglio come si vede alle coordinate interne del PDF, anche se la pagina e' ruotata
+      const at=(a,c)=>R===90?{x:b.x+c,y:b.y+a}:R===180?{x:b.x+b.width-a,y:b.y+c}:R===270?{x:b.x+b.width-c,y:b.y+b.height-a}:{x:b.x+a,y:b.y+b.height-c},rotate=degrees(R);
+      if(f.t==="firma"){if(!imgs.has(v))imgs.set(v,await pdf.embedPng(v));const i=imgs.get(v),k=Math.min(w/i.width,h/i.height),iw=i.width*k,ih=i.height*k;pg.drawImage(i,{...at(x+(w-iw)/2,y+h-(h-ih)/2),width:iw,height:ih,rotate});continue;}
+      if(f.t==="check"){const fs=Math.min(h*1.1,w*1.3,16),tw=font.widthOfTextAtSize("X",fs);pg.drawText("X",{...at(x+(w-tw)/2,y+h/2+fs*.36),size:fs,font,color:ink,rotate});continue;}
+      const s=clean(String(v));let fs=Math.min(11,h*.82),lines=[s];
+      if(h>26||s.includes("\n")){fs=11;for(;;fs-=.5){lines=wrap(s,fs,w-4);if(fs<=5||(lines.length*fs*1.18<=h&&lines.every(l=>font.widthOfTextAtSize(l,fs)<=w-4)))break;}}
+      else while(fs>5&&font.widthOfTextAtSize(s,fs)>w-3)fs-=.25;
+      const top=lines.length>1||h>26?y+fs:y+h/2+fs*.35;lines.forEach((l,i)=>pg.drawText(l,{...at(x+2,top+i*fs*1.18),size:fs,font,color:ink,rotate}));
+    }
+    pdf.setTitle(title);pdf.setProducer("Ispettore - Comunicazioni VVF");return pdf.save();
+  }
+
+  /* ---- firma ---- */
+  const sign=label=>new Promise(res=>{
+    const m=el("dialog",{className:"modal signbox"}),c=el("canvas",{width:1400,height:560}),x=c.getContext("2d"),ok=el("button",{type:"button",className:"primary",textContent:"Usa questa firma",disabled:true}),re=el("button",{type:"button",className:"secondary",textContent:"Cancella"}),no=el("button",{type:"button",className:"secondary",textContent:"Annulla"});
+    c.setAttribute("aria-label","Area per la firma");x.lineWidth=7;x.lineCap=x.lineJoin="round";x.strokeStyle="#10205c";let last=null,b=[1e9,1e9,0,0],out=null;
+    const pt=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height];};
+    const line=p=>{x.beginPath();x.moveTo(...last);x.lineTo(...p);x.stroke();last=p;b=[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])];};
+    c.onpointerdown=e=>{e.preventDefault();c.setPointerCapture(e.pointerId);last=pt(e);line([last[0]+.1,last[1]]);ok.disabled=false;};c.onpointermove=e=>{if(last)(e.getCoalescedEvents?.()||[e]).forEach(q=>line(pt(q)));};c.onpointerup=c.onpointercancel=()=>last=null;
+    re.onclick=()=>{x.clearRect(0,0,c.width,c.height);b=[1e9,1e9,0,0];ok.disabled=true;};no.onclick=()=>m.close();
+    ok.onclick=()=>{const p=12,l=Math.max(0,b[0]-p),t=Math.max(0,b[1]-p),w=Math.min(c.width,b[2]+p)-l,h=Math.min(c.height,b[3]+p)-t,k=el("canvas",{width:Math.ceil(w),height:Math.ceil(h)});k.getContext("2d").drawImage(c,l,t,w,h,0,0,w,h);out=k.toDataURL("image/png");m.close();};
+    m.onclose=()=>{m.remove();res(out);};m.append(el("header",{},el("h2",{textContent:label})),el("div",{className:"modal-body"},el("p",{textContent:"Firma qui sotto con il dito."}),c,el("div",{className:"row end"},no,re,ok)));document.body.append(m);m.showModal();
+  });
+
+  /* ---- compilazione ---- */
+  const LONG=f=>f.h>.034;
+  async function compile(doc){
+    let dirty=false;const ui=full(doc.titolo.replace(/\.pdf$/i,""),()=>dirty);ui.body.textContent="Preparazione del modulo…";
+    let bytes,campi,corpi;
+    try{const r=await Promise.all([fetchPdf("documenti",doc.path),sb.from("documenti_file").select("campi").eq("path",doc.path).single(),sb.rpc("dati_per_modulo"),load()]);bytes=r[0];campi=must(r[1]).campi||[];corpi=must(r[2]);}
+    catch(e){ui.body.textContent="Modulo non disponibile: "+why(e);return;}
+    const key=f=>AUTO[f.t]?f.t:f.t+"|"+f.l,vals=new Map(),uniq=[...new Map([...campi].sort((a,b)=>a.p-b.p||(Math.abs(a.y-b.y)>.012?a.y-b.y:a.x-b.x)).map(f=>[key(f),f])).entries()];
+    const now=new Date(),D=d=>d.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit",year:"numeric"});let corpo=corpi.length===1||!["ispettore","vice_ispettore","amministratore"].includes(me.role)?corpi[0]:null;
+    const fill=t=>t==="oggi"?D(now):t==="ora"?now.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}):!corpo?(t==="distretto.nome"?corpi[0]?.distretto?.nome:""):t==="corpo.nome"?corpo.nome:t==="comandante"?corpo.comandante:t==="comandante.telefono"?corpo.dati.telefono_comandante||corpo.cellulare:t==="distretto.nome"?corpo.distretto?.nome:corpo.dati[t.split(".")[1]];
+    const form=el("form",{className:"fillform",noValidate:true}),autoBox=el("section",{className:"box"}),handBox=el("section",{className:"box"},el("h3",{textContent:"Dati da inserire"})),signBox=el("section",{className:"box"},el("h3",{textContent:"Firma"})),msg=el("p",{className:"status"});msg.setAttribute("role","alert");const inputs=new Map();
+    function autos(){
+      const list=uniq.filter(([,f])=>AUTO[f.t]);autoBox.replaceChildren(el("h3",{textContent:"Compilati dall'app"}));
+      if(corpi.length>1){const s=el("select",{},el("option",{value:"",textContent:"Scegli il Corpo…"}),...corpi.map(c=>el("option",{value:c.corpo_id,textContent:c.nome,selected:c===corpo})));s.onchange=()=>{corpo=corpi.find(c=>c.corpo_id===s.value)||null;autos();};autoBox.append(el("label",{},"Corpo",s));}
+      else if(!corpi.length)autoBox.append(el("p",{className:"warn",textContent:"Non sei assegnato a un Corpo: chiedi all'Ispettore, oppure scrivi i dati a mano."}));
+      list.forEach(([k,f])=>{const v=fill(f.t)||"",i=el("input",{value:v,maxLength:250});vals.set(k,v);i.oninput=()=>{vals.set(k,i.value);dirty=true;};const l=el("label",{},f.l,i);if(!v&&corpo)l.append(el("small",{className:"warn",textContent:"Manca nella scheda del Corpo"}));autoBox.append(l);});
+      autoBox.hidden=!list.length&&corpi.length<2;
+    }
+    autos();
+    uniq.filter(([,f])=>!AUTO[f.t]).forEach(([k,f])=>{
+      if(f.t==="firma"){const b=el("button",{type:"button",className:"signhere",textContent:"Tocca per firmare"});b.onclick=async()=>{const s=await sign(f.l);if(!s)return;vals.set(k,s);dirty=true;b.replaceChildren(el("img",{src:s,alt:"Firma inserita"}));};inputs.set(k,b);signBox.append(el("label",{},f.l+(f.r?" *":"")),b);return;}
+      let i;if(f.t==="check"){i=el("input",{type:"checkbox"});i.onchange=()=>{vals.set(k,i.checked);dirty=true;};handBox.append(el("label",{className:"check"},i," "+f.l));}
+      else{i=f.t==="data"?el("input",{type:"date"}):LONG(f)?el("textarea",{rows:3,maxLength:2000}):el("input",{maxLength:250});i.autocomplete="off";i.oninput=()=>{vals.set(k,f.t==="data"?(i.value?D(new Date(i.value+"T12:00")):""):i.value.trim());dirty=true;};handBox.append(el("label",{},f.l+(f.r?" *":""),i));}
+      inputs.set(k,i);
+    });
+    form.oninput=()=>msg.textContent="";handBox.hidden=handBox.children.length<2;signBox.hidden=signBox.children.length<2;form.append(autoBox,handBox,signBox,msg);
+    const next=el("button",{type:"submit",className:"primary",textContent:"Anteprima"});form.id="fillform";next.setAttribute("form","fillform");
+    const step1=()=>{ui.body.replaceChildren(form);ui.bar.replaceChildren(el("div",{className:"row end"},next));next.disabled=false;};step1();
+    form.onsubmit=async e=>{
+      e.preventDefault();msg.textContent="";if(corpi.length>1&&!corpo&&uniq.some(([,f])=>/^corpo|^comandante/.test(f.t))){msg.textContent="Scegli il Corpo.";autoBox.querySelector("select").focus();return;}
+      const miss=uniq.find(([k,f])=>f.r&&!vals.get(k));if(miss){msg.textContent="Manca: "+miss[1].l;inputs.get(miss[0])?.focus();return;}
+      next.disabled=true;const title=`${doc.titolo.replace(/\.pdf$/i,"")} - ${corpo?.nome?corpo.nome+" - ":""}${D(now).replace(/\//g,"-")}`;
+      try{const out=await build(bytes,campi,f=>vals.get(key(f)),title),holder=el("div",{className:"pdfpages"}),top=ui.body.scrollTop;ui.body.replaceChildren(holder);ui.body.scrollTop=0;await pages(await openPdf(out),holder);
+        const back=el("button",{type:"button",className:"secondary",textContent:"Correggi"}),ok=el("button",{type:"button",className:"primary",textContent:"Conferma e salva"});back.onclick=()=>{step1();ui.body.scrollTop=top;};
+        ok.onclick=async()=>{ok.disabled=back.disabled=true;ok.textContent="Salvataggio…";
+          try{const path=`${me.id}/${crypto.randomUUID()}.pdf`,file=new File([out],fileName(title),{type:"application/pdf"});must(await sb.storage.from("moduli").upload(path,file,{contentType:"application/pdf"}));must(await sb.rpc("save_modulo",{p_path:path,p_titolo:title,p_modello:doc.path,p_corpo:corpo?.corpo_id||null}));dirty=false;done(file);window.VVFDocs.load();}
+          catch(x){toast("Non salvato: "+x.message);ok.disabled=back.disabled=false;ok.textContent="Conferma e salva";}};
+        ui.bar.replaceChildren(el("p",{className:"pdftip",textContent:"Controlla bene: dopo la conferma non si può più modificare."}),el("div",{className:"row end"},back,ok));
+      }catch(x){step1();msg.textContent="PDF non creato: "+why(x);}
+    };
+    function done(file){ui.h.textContent="Modulo salvato";const c=el("button",{type:"button",className:"secondary",textContent:"Chiudi"});c.onclick=()=>ui.d.close();
+      ui.bar.replaceChildren(el("p",{className:"pdftip",textContent:"La copia è in Documenti → Moduli compilati."}),el("div",{className:"row end"},c,...shareButtons(file)));}
+  }
+  const fileName=t=>t.replace(/[^\p{L}\p{N} ._-]/gu,"").slice(0,120)+".pdf";
+  function shareButtons(file){
+    const dl=el("button",{type:"button",className:"secondary",textContent:"Scarica"});dl.onclick=()=>{const u=URL.createObjectURL(file);el("a",{href:u,download:file.name}).click();setTimeout(()=>URL.revokeObjectURL(u),6e4);};
+    if(!navigator.canShare?.({files:[file]})){dl.className="primary";return[dl];}
+    const s=el("button",{type:"button",className:"primary",textContent:"Invia"});s.onclick=()=>navigator.share({files:[file],title:file.name}).catch(e=>e.name!=="AbortError"&&toast("Invio non riuscito: scarica il file e allegalo a mano."));return[dl,s];
+  }
+
+  /* ---- moduli gia' compilati ---- */
+  async function show(m,canDelete){
+    const ui=full(m.titolo,()=>false);ui.body.textContent="Apertura…";
+    try{const b=await fetchPdf("moduli",m.path),file=new File([b],fileName(m.titolo),{type:"application/pdf"}),h=el("div",{className:"pdfpages"}),doc=await openPdf(b);ui.body.replaceChildren(h);const bar=el("div",{className:"row end"});
+      if(canDelete){const x=el("button",{type:"button",className:"danger",textContent:"Elimina"});x.onclick=async()=>{if(!confirm("Eliminare definitivamente questa copia?"))return;try{must(await sb.storage.from("moduli").remove([m.path]));must(await sb.rpc("delete_modulo",{p_path:m.path}));ui.d.close();window.VVFDocs.load();}catch(e){toast("Non eliminato: "+e.message);}};bar.append(x);}
+      bar.append(...shareButtons(file));ui.bar.append(bar);await pages(doc,h);
+    }catch(e){ui.body.textContent="Copia non disponibile: "+why(e);}
+  }
+  return{start:(c,p)=>{sb=c;me=p;},prepare,compile,show};
+})();

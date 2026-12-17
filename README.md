@@ -14,3 +14,6 @@ Ispettore, Vice Ispettore, Comandante e Amministratore tecnico. L'Amministratore
 
 ## Sicurezza
 I permessi sono applicati dal database (RLS): ognuno legge solo le chat di cui fa parte, Ispettore compreso. Mai inserire la chiave `service_role` in questi file.
+
+## Moduli PDF
+`assets/forms.js`: preparazione dei campi, compilazione, firma a mano e copia nel bucket privato `moduli`. Librerie in `assets/vendor/` (pdf-lib, pdf.js) caricate solo quando servono.

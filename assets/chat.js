@@ -355,6 +355,6 @@ window.VVFChat=(()=>{
     db=sb.channel("utente-"+me.id,{config:{private:true}}).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},p=>incoming(p.new)).on("postgres_changes",{event:"*",schema:"public",table:"message_reactions"},redo).on("postgres_changes",{event:"*",schema:"public",table:"conversation_pins"},redo).subscribe(s=>{if(s==="SUBSCRIBED"){if(starting)visible();starting=true;}});
     poll=setInterval(tick,45000);document.addEventListener("visibilitychange",visible);addEventListener("online",visible);
   }
-  function stop(){clearInterval(poll);starting=false;document.removeEventListener("visibilitychange",visible);removeEventListener("online",visible);if(sb){db&&sb.removeChannel(db);room&&sb.removeChannel(room);}db=room=null;stopAudio();stopRec(true);document.querySelectorAll("dialog.modal,.menu").forEach(x=>x.remove());document.body.classList.remove("chat-open");if(root)root.innerHTML="";S=null;}
+  function stop(){clearInterval(poll);starting=false;document.removeEventListener("visibilitychange",visible);removeEventListener("online",visible);if(sb){db&&sb.removeChannel(db);room&&sb.removeChannel(room);}db=room=null;stopAudio();stopRec(true);document.querySelectorAll("dialog.modal,dialog.pdfbox,.menu").forEach(x=>x.remove());document.body.classList.remove("chat-open");if(root)root.innerHTML="";S=null;}
   return{start,stop,open,refresh:()=>S&&Promise.all([loadPeople(),loadConvs()]),toast,get state(){return S;}};
 })();
