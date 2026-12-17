@@ -20,3 +20,5 @@ I permessi sono applicati dal database (RLS): ognuno legge solo le chat di cui f
 
 ## Uso senza rete
 `assets/store.js` (IndexedDB) tiene documenti scaricati, elenco e moduli in attesa; `sw.js` tiene app e librerie. Se si aggiorna una libreria in `assets/vendor`, aumentare il numero di `LIB` in `sw.js`.
+
+`assets/anteprime/`: versione PDF dei Word ed Excel della Federazione, mostrata nell'app al posto dell'originale. I .docx caricati dagli utenti si leggono con docx-preview.

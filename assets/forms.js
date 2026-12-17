@@ -187,15 +187,30 @@ window.VVFForms=(()=>{
     const b=(t,l,f)=>{const x=el("button",{type:"button",className:"secondary zoom",textContent:t});x.setAttribute("aria-label",l);x.onclick=()=>{const p=(body.scrollTop+body.clientHeight/2)/body.scrollHeight;zoom=Math.min(4,Math.max(1,f(zoom)));fit();body.scrollTop=p*body.scrollHeight-body.clientHeight/2;map.forEach(paint);};return x;};
     return[b("−","Rimpicciolisci",z=>z/1.5),b("+","Ingrandisci",z=>z*1.5)];
   }
+  // Word ed Excel della Federazione: si mostra la versione PDF gia' convertita, il file originale resta quello da inviare.
+  const READY=new Set(["elenco-moduli-per-denuncia-infortunio","fcv201-delibera-direttivo-assunzione-nuovo-aspirante-vigile","fcv202-richiesta-trasferimento-e-o-deroga-residenza","fcv203-collaborazione-vigile-tra-corpi","fcv204-nomina-nuovo-direttivo","fcv205-delibera-direttivo-assunzione-allievo","fcv206-autocertificazione-qualita-legale-rappresentante","fcv207-liberatoria-per-immagini-e-riprese-allievi","fcv208-domanda-assunzione-allievi","fcv209-nomina-membri-onorari","fcv401-ricevuta-per-erogazioni-liberali","fcv402-avviso-di-potenziale-pericolo","fcv403-nota-spese-per-servizi-tecnici-a-pagamento","fcv608-b8-proposta-riparto-budget-distrettuale","mod-1-denuncia-di-infortunio","mod-2-certificato-medico-curante","mod-3-certificato-di-prosecuzione-malattia","mod-4-certificato-medico-definitivo","mod-5-elenco-delle-spese-sostenute","mod-6-dichiarazione-dati-personali-e-privacy"]);
+  const ready=p=>{const m=p.match(/^federazione\/(.+)\.(docx?|xlsx?)$/);return m&&READY.has(m[1])?new URL("./assets/anteprime/"+m[1]+".pdf",document.baseURI).href:null;};
+  async function word(b,body){
+    if(!window.JSZip)await script(V+"jszip.min.js");if(!window.docx)await script(V+"docx-preview.min.js");
+    const box=el("div",{className:"wordview"});body.replaceChildren(box);let k=1;
+    await window.docx.renderAsync(b,box,box,{renderAltChunks:false,ignoreLastRenderedPageBreak:false,useBase64URL:true});
+    box.querySelectorAll("iframe,script,object,embed").forEach(x=>x.remove());box.querySelectorAll("a[href]").forEach(a=>{if(/^(https?:|mailto:|tel:)/i.test(a.getAttribute("href"))){a.target="_blank";a.rel="noopener noreferrer";}else a.removeAttribute("href");});
+    const w=Math.max(400,...[...box.querySelectorAll("section")].map(x=>x.offsetWidth)),fit=()=>box.style.zoom=Math.min(1,(body.clientWidth-24)/w)*k;fit();
+    const z=(t,l,f)=>{const x=el("button",{type:"button",className:"secondary zoom",textContent:t});x.setAttribute("aria-label",l);x.onclick=()=>{k=Math.min(5,Math.max(1,f(k)));fit();};return x;};
+    return[z("−","Rimpicciolisci",v=>v/1.5),z("+","Ingrandisci",v=>v*1.5)];
+  }
   async function view(d,given){
     const ui=full(d.titolo.replace(/\.[a-z0-9]{3,4}$/i,""),()=>false),bar=el("div",{className:"row end"});ui.body.textContent="Apertura…";let file;
     try{
       const b=given||await window.VVFDocs.blob(d),ext=(d.path.match(/\.([a-z0-9]+)$/i)||["",""])[1].toLowerCase();file=new File([b],fileName(d.titolo.replace(/\.[a-z0-9]{3,4}$/i,"")).replace(/pdf$/,ext||"pdf"),{type:b.type});ui.bar.append(bar);
       if(ext==="pdf"){const p=await openPdf(await raw(b));bar.append(...await reader(p,ui.body),...shareButtons(file));return;}
+      const pdf=ready(d.path);
+      if(pdf)try{const q=await fetch(pdf);if(q.ok){bar.append(...await reader(await openPdf(await raw(q)),ui.body),...shareButtons(file,"Apri o invia"));return;}}catch{}
+      if(ext==="docx")try{bar.append(...await word(b,ui.body),...shareButtons(file,"Apri o invia"));return;}catch{bar.replaceChildren();}
       const url=URL.createObjectURL(b);ui.d.addEventListener("close",()=>URL.revokeObjectURL(url));
       if(/^(jpe?g|png)$/.test(ext)){ui.body.replaceChildren(el("img",{src:url,alt:d.titolo,className:"docimg"}));bar.append(...shareButtons(file));}
       else if(ext==="mp3"){ui.body.replaceChildren(el("audio",{src:url,controls:true}));bar.append(...shareButtons(file));}
-      else{ui.body.replaceChildren(el("p",{textContent:(/^xls/.test(ext)?"I file Excel":"I file Word")+" non si possono mostrare qui dentro. Aprilo con l'app che usi di solito: il file è già pronto, non serve la rete."}));bar.append(...shareButtons(file,"Apri o invia"));}
+      else{ui.body.replaceChildren(el("p",{textContent:(/^xls/.test(ext)?"I file Excel":"I file Word di vecchio tipo (.doc)")+" non si possono mostrare qui dentro. Aprilo con l'app che usi di solito: il file è già pronto, non serve la rete."}));bar.append(...shareButtons(file,"Apri o invia"));}
     }catch(e){ui.body.textContent="Documento non disponibile: "+why(e);if(file)bar.replaceChildren(...shareButtons(file));}
   }
 

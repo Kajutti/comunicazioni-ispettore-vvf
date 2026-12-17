@@ -103,3 +103,5 @@ body.in-app{min-height:0!important}
  html:not(.phone) .chips{flex-wrap:wrap;overflow:visible}
  html:not(.phone) .conv-bot>span:first-child{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 }
+.wordview .docx-wrapper{background:none;padding:0;align-items:center}.wordview section.docx{color:#111;box-shadow:0 4px 18px #0003;margin-bottom:16px}
+.pdfbox .wordview section :is(p,h1,h2,h3,h4,strong,small,td,th,li){color:#111}
