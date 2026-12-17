@@ -16,6 +16,18 @@
   sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
   const lookReady = window.VVFLook.start(sb).catch(() => {});
 
+  // Link di attivazione gia' usato: non e' un vicolo cieco, si entra o si va all'accesso.
+  const USED = "vvf-invito-usato";
+  async function leaveSetup(message) {
+    inviteToken = null;
+    history.replaceState(null, "", location.pathname);
+    $("passwordSetupView").classList.add("hidden");
+    $("loginView").classList.remove("hidden");
+    const {data:{session}} = await sb.auth.getSession();
+    if (session) await enter(true); else say("loginStatus", message || "");
+  }
+  const alreadyActive = "Questo link è già stato usato o è scaduto. Se hai già scelto la password, accedi qui con la tua e-mail. Altrimenti chiedi un nuovo link.";
+
   async function boot() {
     const hashParams = new URLSearchParams(location.hash.slice(1));
     inviteToken = hashParams.get("invito");
@@ -31,6 +43,9 @@
       say("loginStatus", "Impossibile verificare la sessione: " + error.message);
       return;
     }
+    let usedToken = null; try { usedToken = localStorage.getItem(USED); } catch {}
+    if (inviteToken && inviteToken === usedToken) { await leaveSetup(alreadyActive); return; }
+    $("setupToLogin").onclick = () => leaveSetup("");
     if (setupType === "invite" || setupType === "recovery") {
       $("loginView").classList.add("hidden");
       $("appView").classList.add("hidden");
@@ -409,7 +424,8 @@
     try {
       if (inviteToken) {
         const {error: tokenError} = await sb.auth.verifyOtp({token_hash: inviteToken, type: "invite"});
-        if (tokenError) {say("passwordSetupStatus", "Questo link è scaduto o già usato. Chiedi a chi ti ha invitato di mandartene uno nuovo."); return;}
+        if (tokenError) {await leaveSetup(alreadyActive); return;}
+        try { localStorage.setItem(USED, inviteToken); } catch {}
         inviteToken = null;
       }
       const {error} = await sb.auth.updateUser({password});
