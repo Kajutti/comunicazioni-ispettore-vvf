@@ -3,17 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#172536">
+  <meta name="theme-color" content="#0d2135">
   <meta name="description" content="Comunicazioni riservate dell'Ispettore VVF">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./assets/app.css?v=53">
+  <link rel="stylesheet" href="./assets/app.css?v=62">
+  <link rel="stylesheet" href="./assets/chat.css?v=62">
+  <link rel="stylesheet" href="./assets/theme.css?v=62">
+  <link rel="apple-touch-icon" href="./assets/icon-180.png">
   <title>Comunicazioni Ispettore VVF</title>
 </head>
 <body>
   <header class="topbar">
     <div class="brand"><img src="./assets/icon.svg" alt=""><div><strong>Comunicazioni</strong><small>Ispettore VVF</small></div></div>
-    <div class="topbar-actions"><button id="themeToggle" class="quiet" type="button" aria-label="Cambia tema">Tema scuro</button><button id="logout" class="quiet hidden">Esci</button></div>
+    <div class="topbar-actions"></div>
   </header>
   <main>
     <section id="loginView" class="panel login">
@@ -25,6 +28,7 @@
         <button class="primary" type="submit">Accedi</button>
       </form>
       <button id="resetPassword" class="text-button">Password dimenticata?</button>
+      <button type="button" class="install text-button">Installa l'app</button>
       <p id="loginStatus" class="status" role="status"></p>
     </section>
 
@@ -49,87 +53,35 @@
         <button type="button" id="acceptInspectorTransfer" class="primary">ACCETTA L'INVITO</button>
         <p id="candidateTransferStatus" class="status" role="status"></p>
       </section>
-      <details id="profileDetailsPanel" class="panel" style="margin-bottom:1rem"><summary>Modifica i miei dati</summary><form id="myProfileForm" class="compose"><label for="myProfileNome">Nome</label><input id="myProfileNome" maxlength="80" required><label for="myProfileCognome">Cognome</label><input id="myProfileCognome" maxlength="80" required><label for="myProfileCellulare">Cellulare</label><input id="myProfileCellulare" type="tel" maxlength="30"><label for="myProfileEmail">E-mail (non modificabile)</label><input id="myProfileEmail" type="email" disabled>
-<label for="pushPreviewToggle">Anteprima nelle notifiche</label><label class="group-posting-setting"><input id="pushPreviewToggle" type="checkbox"> Mostra il contenuto dei messaggi nelle notifiche push</label>
-<div class="inline-form"><button type="button" id="enablePush" class="secondary">Attiva notifiche push</button><button type="button" id="disablePush" class="secondary">Disattiva notifiche</button></div>
-<p id="pushStatus" class="status" role="status"></p>
-<label for="autoLockMinutes">Blocco automatico per inattività</label>
-<select id="autoLockMinutes"><option value="1">1 minuto</option><option value="5" selected>5 minuti</option><option value="10">10 minuti</option><option value="15">15 minuti</option><option value="30">30 minuti</option></select>
-<div class="inline-form"><button type="button" id="refreshSessions" class="secondary">Aggiorna dispositivi collegati</button></div>
-<div id="deviceSessionList" class="device-session-list"><p class="muted">Caricamento dispositivi…</p></div><button class="primary" type="submit">Salva i miei dati</button><p id="myProfileStatus" class="status" role="status"></p></form></details>
-      <nav id="appTabs" class="tabs" aria-label="Sezioni">
-        <button class="tab active" data-tab="messages">Chat</button>
-        <button class="tab" data-tab="official">Comunicazioni ufficiali</button>
-        <button class="tab" data-tab="files">Documenti</button>
-        <button class="tab hidden" id="adminTab" data-tab="admin">Pannello Ispettore / Vice Ispettore</button>
+      <nav id="appTabs" class="rail" aria-label="Sezioni">
+        <img class="crest" src="./assets/icon.svg" alt="">
+        <button class="tab active" data-tab="messages"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Chat</span><b id="chatBadge" class="badge" hidden></b></button>
+        <button class="tab" data-tab="official"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l8 5V5l-8 5zM18 9a4 4 0 010 6"/></svg><span>Ufficiali</span></button>
+        <button class="tab" data-tab="files"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg><span>Documenti</span></button>
+        <button class="tab hidden" id="adminTab" data-tab="admin"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0112 0M17 8v6M14 11h6"/></svg><span>Gestione</span></button>
+        <button class="tab" data-tab="settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/></svg><span>Impostazioni</span></button>
       </nav>
-      <section id="messagesPane" class="panel pane">
-        <div class="messenger-layout" id="messengerLayout">
-          <aside class="messenger-sidebar" aria-label="Elenco conversazioni">
-            <div class="messenger-sidebar-head">
-              <div><p class="eyebrow">MESSAGGI</p><h2>Conversazioni</h2><p>Le tue chat private e di gruppo.</p></div>
-            </div>
-            <div id="directChatTools" class="new-chat-tools direct-chat-tools">
-              <label for="directPersonSelect">Nuova chat privata</label>
-              <div class="inline-form"><select id="directPersonSelect" class="corpo-select"><option value="">Caricamento personale…</option></select><button id="startDirectChat" class="primary" type="button">Apri chat</button></div>
-              <p id="directChatStatus" class="status" role="status"></p>
-            </div>
-            <div id="newChatTools" class="new-chat-tools">
-              <label for="privateCorpoSelect">Apri chat privata con il Comandante del Corpo</label>
-              <div class="inline-form"><select id="privateCorpoSelect" class="corpo-select"><option value="">Caricamento Corpi…</option></select><button id="startPrivateChat" class="primary">Apri chat privata</button></div>
-              <button id="createAllGroup" class="secondary">Crea gruppo generale con tutti</button><details class="custom-group-tools"><summary>Nuovo gruppo</summary><form id="createGroupForm" class="group-create-form"><label for="groupName">Nome del gruppo</label><input id="groupName" maxlength="80" required placeholder="Nome gruppo"><label for="groupDescription">Descrizione</label><textarea id="groupDescription" maxlength="500" rows="2" placeholder="Descrizione del gruppo"></textarea><label for="groupPeopleSelect">Partecipanti</label><select id="groupPeopleSelect" multiple size="5" aria-label="Seleziona partecipanti"></select><button class="primary" type="submit">Crea gruppo</button></form></details>
-              <p id="newChatStatus" class="status" role="status"></p>
-            </div>
-            <label class="conversation-search-label" for="conversationSearch">Cerca conversazioni</label>
-            <input id="conversationSearch" class="conversation-search" type="search" placeholder="Nome o gruppo…">
-            <div id="conversationList" class="list"><p class="muted">Caricamento conversazioni…</p></div>
-          </aside>
-          <section id="chatPanel" class="chat hidden" aria-label="Conversazione">
-            <div class="chat-head">
-              <button id="backChats" class="text-button mobile-back">← Conversazioni</button>
-              <div class="chat-avatar" aria-hidden="true">💬</div>
-              <div class="chat-heading"><strong id="chatTitle">Seleziona una conversazione</strong><small id="chatSubtitle">Messaggistica riservata VVF</small><small id="chatPresence">Stato presenza in attesa</small><small id="typingIndicator" class="typing-indicator" aria-live="polite"></small><small id="voiceRecordingIndicator" class="voice-recording-indicator hidden" aria-live="polite"></small></div>
-            </div>
-            <details id="groupManagement" class="group-management hidden">
-              <summary>Partecipanti e permessi del gruppo</summary>
-              <div id="groupMemberList" class="group-member-list"><p class="muted">Caricamento partecipanti…</p></div>
-              <div id="groupAdminControls" class="group-admin-controls hidden">
-                <label for="groupAddPerson">Aggiungi partecipante</label>
-                <div class="inline-form"><select id="groupAddPerson"></select><button type="button" id="groupAddButton" class="secondary">Aggiungi</button></div>
-                <label class="group-posting-setting"><input type="checkbox" id="groupAdminsOnly"> Solo gli amministratori possono inviare messaggi</label>
-              </div>
-              <p id="groupManageStatus" class="status" role="status"></p>
-            </details>
-            <button type="button" id="pinnedMessage" class="pinned-message hidden"><span>📌 Messaggio fissato</span><strong id="pinnedMessageText"></strong></button>
-            <div class="chat-search-tools"><input id="messageSearch" type="search" placeholder="Cerca in questa chat…" aria-label="Cerca messaggi, persone e date"><label><input id="mediaOnlyToggle" type="checkbox"> Solo allegati</label><label><input id="savedOnlyToggle" type="checkbox"> Salvati</label></div><div id="messageList" class="message-list"><div class="chat-empty"><span>💬</span><strong>Le tue conversazioni</strong><p>Seleziona una chat per visualizzare i messaggi.</p></div></div>
-            <div id="replyPreview" class="reply-preview hidden"><div><small>Risposta a</small><strong id="replyPreviewText"></strong></div><button type="button" id="clearReply" aria-label="Annulla risposta">×</button></div>
-            <div id="attachmentPreview" class="attachment-preview hidden"></div><form id="sendMessage" class="send-row"><button type="button" id="attachFile" class="composer-tool" aria-label="Allega file">＋</button><input id="fileAttachment" type="file" accept="image/jpeg,image/png,application/pdf,audio/webm,audio/ogg,audio/mpeg,audio/mp4,audio/aac" multiple hidden><button type="button" id="recordVoice" class="composer-tool" aria-label="Registra messaggio vocale">🎙</button><button type="button" id="cancelVoice" class="composer-tool hidden" aria-label="Annulla registrazione">×</button><input id="messageText" maxlength="4000" placeholder="Scrivi un messaggio…"><button class="primary" type="submit">Invia</button></form><p id="chatSendStatus" class="chat-send-status" role="status"></p>
-          </section>
-        </div>
-      </section>
+      <section id="messagesPane" class="pane messenger"></section>
       <section id="officialPane" class="panel pane hidden">
-        <div class="section-head"><div><h2>Comunicazioni ufficiali</h2><p>Avvisi dell'Ispettore.</p></div></div>
+        <div class="section-head"><div><h2>Comunicazioni ufficiali</h2><p>Avvisi di Ispettore e Vice Ispettore. Una volta pubblicati non si possono modificare.</p></div></div>
         <div id="officialList" class="list"><p class="muted">Caricamento…</p></div>
         <form id="officialForm" class="compose hidden"><h3>Pubblica comunicazione</h3><input id="officialTitle" placeholder="Titolo" maxlength="180" required><textarea id="officialBody" placeholder="Testo della comunicazione" required></textarea><button class="primary">Pubblica</button></form>
       </section>
-      <section id="adminPane" class="panel pane hidden"><div class="section-head"><div><p class="eyebrow">AMMINISTRAZIONE</p><h2>Pannello di controllo Ispettore</h2><p>Gestione centralizzata di personale, Corpi e comunicazioni.</p></div></div><div class="admin-stats"><article class="stat-card"><span>Personale attivo</span><strong id="statActive">—</strong></article><article class="stat-card"><span>Account disattivati</span><strong id="statInactive">—</strong></article><article class="stat-card"><span>Corpi registrati</span><strong id="statCorpi">—</strong></article><article class="stat-card"><span>Comunicazioni</span><strong id="statNotices">—</strong></article></div>
+      <section id="adminPane" class="panel pane hidden"><div class="section-head"><div><p class="eyebrow">AMMINISTRAZIONE</p><h2>Gestione</h2><p>Gestione centralizzata di personale, Corpi e comunicazioni.</p></div></div><div class="admin-stats"><article class="stat-card"><span>Personale attivo</span><strong id="statActive">—</strong></article><article class="stat-card"><span>Account disattivati</span><strong id="statInactive">—</strong></article><article class="stat-card"><span>Corpi registrati</span><strong id="statCorpi">—</strong></article><article class="stat-card"><span>Comunicazioni</span><strong id="statNotices">—</strong></article></div>
         <nav class="admin-subtabs" aria-label="Sezioni amministrazione">
           <button type="button" class="admin-subtab active" data-admin-tab="personnelSection">Personale</button>
           <button type="button" class="admin-subtab" data-admin-tab="corpiSection">Corpi</button>
           <button type="button" class="admin-subtab" data-admin-tab="receiptsSection">Conferme di lettura</button>
         </nav>
         <div id="personnelSection" class="admin-tab-panel">
-          <div class="admin-section"><h3>Gestione personale</h3><p>Aggiungi Comandanti e gestisci gli account esistenti.</p>
-            <div class="section-head"><div><h2>Gestione personale</h2><p>Invita i Comandanti. Solo l’Ispettore può nominare un Vice Ispettore. L’assegnazione al Corpo si effettua nella scheda del Corpo.</p></div></div>
+          <div class="admin-section"><div class="section-head"><div><h2>Gestione personale</h2><p>Crea l’account e manda alla persona il link per attivarlo. L’assegnazione al Corpo si effettua nella scheda del Corpo.</p></div></div>
             <form id="personnelForm" class="compose">
               <input id="personNome" placeholder="Nome" required maxlength="80">
               <input id="personCognome" placeholder="Cognome" required maxlength="80">
-              <input id="personCellulare" type="tel" placeholder="Cellulare" required maxlength="30">
+              <input id="personCellulare" type="tel" placeholder="Cellulare (facoltativo)" maxlength="30">
               <input id="personEmail" type="email" placeholder="E-mail" required>
-              <label for="personPassword">Password iniziale (almeno 8 caratteri)</label>
-              <input id="personPassword" type="password" placeholder="Assegna una password iniziale" autocomplete="new-password" minlength="8" required>
-              <select id="personRole" required><option value="comandante">Comandante</option><option value="vice_ispettore">Vice Ispettore</option></select>
-              <button class="primary">Invia invito</button>
+              <select id="personRole" required><option value="comandante">Comandante</option><option value="vice_ispettore">Vice Ispettore</option><option value="ispettore">Ispettore</option></select>
+              <button class="primary">Crea account e link</button>
               <p id="personnelStatus" class="status" role="status"></p>
             </form>
             <div id="transferInspectorPanel" class="admin-section"><h3>Trasferimento incarico Ispettore</h3><p>Invita il successore a un indirizzo e-mail diverso. Il tuo account resta attivo. Il passaggio si completa soltanto dopo l'accettazione dell'invito, l'archiviazione o rimozione di tutte le tue chat private e la tua conferma esplicita. Solo dopo il nuovo Ispettore potrà eliminare il tuo account.</p><form id="transferInspectorForm" class="inline-form"><label for="transferInspectorEmail">Nuovo indirizzo e-mail</label><input id="transferInspectorEmail" type="email" autocomplete="email" placeholder="nuovo.ispettore@email.it" required><button class="danger" type="submit">INVIA INVITO AL SUCCESSORE</button></form><p id="transferInspectorStatus" class="status" role="status">Nessun trasferimento in corso.</p><button type="button" id="completeInspectorTransfer" class="primary hidden">HO COMPLETATO TUTTE LE OPERAZIONI</button><button type="button" id="deleteOutgoingInspector" class="danger hidden">ELIMINA ACCOUNT DEL PRECEDENTE ISPETTORE</button></div>
@@ -143,6 +95,29 @@
           <div class="admin-section"><h3>Conferme di lettura</h3><p>Controlla chi ha letto le comunicazioni ufficiali.</p><div id="receiptList" class="list"></div></div>
         </div>
       </section>
+      <section id="settingsPane" class="panel pane hidden">
+        <div class="section-head"><h2>Impostazioni</h2><div class="row"><button id="themeToggle" class="secondary" type="button">Tema scuro</button><button type="button" class="install primary">Installa l'app</button><button id="logout" class="secondary hidden">Esci</button></div></div>
+        <div id="profileDetailsPanel">
+          <form id="myProfileForm" class="box"><h3>Il mio profilo <span id="myRole" class="chip"></span></h3>
+            <div class="photo"><span id="myPhoto" class="av"></span><div><div class="row"><button type="button" id="photoPick" class="secondary">Scegli una foto</button><button type="button" id="photoDel" class="secondary" hidden>Togli</button></div><p id="photoStatus" class="status" role="status"></p></div><input id="photoFile" type="file" accept="image/*" hidden></div>
+            <div class="two"><label>Nome<input id="myProfileNome" maxlength="80" required></label><label>Cognome<input id="myProfileCognome" maxlength="80" required></label><label>Cellulare<input id="myProfileCellulare" type="tel" maxlength="30"></label><label>E-mail (non modificabile)<input id="myProfileEmail" type="email" disabled></label></div>
+            <button class="primary" type="submit">Salva profilo</button><p id="myProfileStatus" class="status" role="status"></p></form>
+          <form id="privacyForm" class="box"><h3>Privacy e categorie</h3>
+            <label>Chi vede quando sono online e il mio ultimo accesso<select id="presenceWho"><option value="all">Tutti</option><option value="managers">Solo Ispettore e Vice Ispettore</option><option value="nobody">Nessuno</option></select></label>
+            <p class="note">Nomi delle tre categorie di chat. La terza non invia notifiche.</p>
+            <div class="three"><label>Prima<input id="lab_favorite" maxlength="24"></label><label>Seconda<input id="lab_normal" maxlength="24"></label><label>Terza, senza notifiche<input id="lab_silent" maxlength="24"></label></div>
+            <button class="primary" type="submit">Salva</button><p id="privacyStatus" class="status" role="status"></p></form>
+          <div class="box"><h3>Notifiche</h3>
+            <label class="check"><input id="pushPreviewToggle" type="checkbox"> Mostra il testo dei messaggi nelle notifiche</label>
+            <div class="row"><button type="button" id="enablePush" class="primary">Attiva notifiche</button><button type="button" id="disablePush" class="secondary">Disattiva notifiche</button></div>
+            <p class="note">Su iPhone funzionano solo dopo aver aggiunto l'app alla schermata Home.</p><p id="pushStatus" class="status" role="status"></p></div>
+          <div class="box"><h3>Blocco automatico</h3>
+            <label>Blocca l'app dopo<select id="autoLockMinutes"><option value="1">1 minuto</option><option value="5" selected>5 minuti</option><option value="10">10 minuti</option><option value="15">15 minuti</option><option value="30">30 minuti</option></select></label>
+            <form id="pinForm"><div id="pinOff"><p class="note">Senza PIN, il blocco ti fa uscire dall'app. Con il PIN rientri con 6 cifre, solo su questo dispositivo.</p><div class="two"><label>Nuovo PIN<input id="pinNew" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><label>Ripeti PIN<input id="pinAgain" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label></div><button class="primary" type="submit">Attiva PIN</button></div>
+            <div id="pinOn" hidden><div class="row"><button type="button" id="lockNow" class="primary">Blocca adesso</button><button type="button" id="pinRemove" class="secondary">Rimuovi PIN</button></div></div></form><p id="pinStatus" class="status" role="status"></p></div>
+          <div class="box"><h3>Dispositivi collegati</h3><div id="deviceSessionList" class="device-session-list"><p class="muted">Caricamento dispositivi…</p></div><button type="button" id="refreshSessions" class="secondary">Aggiorna elenco</button></div>
+        </div>
+      </section>
       <section id="filesPane" class="panel pane hidden">
         <div class="section-head"><div><h2>Archivio documenti</h2><p>File condivisi con gli utenti autorizzati.</p></div></div>
         <form id="uploadForm" class="upload"><input id="fileInput" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.mp3,audio/mpeg" required><button class="secondary">Carica documento</button></form>
@@ -153,6 +128,8 @@
   <footer>Accesso riservato · Comunicazioni Ispettore VVF</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./assets/config.js"></script>
-  <script src="./assets/app.js?v=53"></script>
+  <script src="./assets/chat.js?v=62"></script>
+  <script src="./assets/settings.js?v=62"></script>
+  <script src="./assets/app.js?v=62"></script>
 </body>
 </html>

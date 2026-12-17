@@ -27,16 +27,18 @@ Deno.serve(async(req:Request)=>{
   let recipientRows:{user_id:string;category:string|null}[]=[];
   if(body.message_id){
     const {data:message,error}=await admin.from("messages")
-      .select("id,conversation_id,sender_id,body,attachment_name").eq("id",body.message_id).single();
+      .select("id,conversation_id,sender_id,body,attachment_name,attachment_mime,sender_name_snapshot").eq("id",body.message_id).single();
     if(error||!message)return json({error:"Messaggio non trovato."},404);
     if(message.sender_id!==user.id)return json({error:"Puoi notificare soltanto un tuo messaggio."},403);
     conversationId=message.conversation_id;
     const {data:ownMembership}=await admin.from("conversation_members").select("user_id")
       .eq("conversation_id",conversationId).eq("user_id",user.id).maybeSingle();
     if(!ownMembership)return json({error:"Non fai parte della conversazione."},403);
-    const {data:conversation}=await admin.from("conversations").select("title").eq("id",conversationId).single();
-    title=conversation?.title||"Nuovo messaggio";
-    messageText=message.body||message.attachment_name||"Nuovo allegato";
+    const {data:conversation}=await admin.from("conversations").select("title,kind").eq("id",conversationId).single();
+    const who=message.sender_name_snapshot||"Nuovo messaggio";
+    title=conversation?.kind==="group"?who+" · "+conversation.title:who;
+    const mime=message.attachment_mime||"";
+    messageText=message.body||(mime.startsWith("image/")?"📷 Foto":mime.startsWith("audio/")?"🎤 Messaggio vocale":"📄 "+(message.attachment_name||"Documento"));
     const {data:members,error:membersError}=await admin.from("conversation_members")
       .select("user_id,category").eq("conversation_id",conversationId).neq("user_id",user.id);
     if(membersError)return json({error:"Destinatari non disponibili."},500);
@@ -71,7 +73,7 @@ Deno.serve(async(req:Request)=>{
   webpush.setVapidDetails(APP_URL,keys.public_key,keys.private_key);
 
   let sent=0,failed=0,removed=0;
-  for(const sub of subscriptions||[]){
+  await Promise.all((subscriptions||[]).map(async sub=>{
     const preview=!!prefs.get(sub.user_id);
     const payload={
       title:preview?title:"Comunicazioni VVF",
@@ -80,7 +82,7 @@ Deno.serve(async(req:Request)=>{
       conversation_id:conversationId
     };
     try{
-      await webpush.sendNotification({endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth}},JSON.stringify(payload));
+      await webpush.sendNotification({endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth}},JSON.stringify(payload),{TTL:86400,urgency:"high"});
       sent++;
       await admin.from("push_subscriptions").update({last_used_at:new Date().toISOString()}).eq("id",sub.id);
     }catch(error){
@@ -91,6 +93,6 @@ Deno.serve(async(req:Request)=>{
         removed++;
       }
     }
-  }
+  }));
   return json({success:true,sent,failed,removed});
 });
