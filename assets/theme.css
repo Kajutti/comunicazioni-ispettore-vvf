@@ -57,3 +57,6 @@ html[data-foto] body:not(.in-app)::after,html[data-fotolock] .lock::before,.look
 .look-logos{display:grid;gap:8px;margin-top:10px}.look-logos>div{display:flex;gap:8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:12px}.look-logos img{height:44px;width:110px;object-fit:contain;margin-right:auto;background:#8a97a3;border-radius:8px;padding:4px}
 #lookSection h4{margin:20px 0 8px;font-size:16px;color:var(--ink)}#lookDim{padding:0!important;border:0!important;accent-color:var(--ember)}.look-preview{margin-top:14px}
 @media(max-width:760px){body:not(.in-app)>main{padding-inline:14px}#loginLogos{gap:12px 18px}#loginLogos img{height:56px;max-width:130px}}button:disabled{opacity:.4;cursor:default}
+/* misure corrette quando phone.js ingrandisce la pagina */
+.phone body.in-app{height:calc(100dvh/var(--z))}.phone body:not(.in-app){min-height:calc(100dvh/var(--z))}.phone .lock{width:calc(100vw/var(--z));height:calc(100dvh/var(--z))}.phone .modal{width:calc((100vw/var(--z)) - 24px);max-height:calc((100dvh/var(--z))*.86)}.phone .voice{width:min(290px,calc((100vw/var(--z))*.62))}.phone .toast{max-width:calc((100vw/var(--z)) - 32px)}
+body.in-app{min-height:0!important}

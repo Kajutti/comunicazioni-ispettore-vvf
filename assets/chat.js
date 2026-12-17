@@ -36,9 +36,9 @@ window.VVFChat=(()=>{
     $(".menu")?.remove();
     const m=document.createElement("div");m.className="menu";m.setAttribute("role","menu");
     m.innerHTML=head+items.map((x,i)=>`<button role="menuitem" data-i="${i}" class="${x.bad?"bad":""}">${esc(x.t)}${x.on?" <b>✓</b>":""}</button>`).join("");
-    document.body.append(m);const r=anchor.getBoundingClientRect();
-    m.style.left=Math.max(8,Math.min(r.right-m.offsetWidth,innerWidth-m.offsetWidth-8))+"px";
-    m.style.top=(r.bottom+m.offsetHeight+8>innerHeight?Math.max(8,r.top-m.offsetHeight-4):r.bottom+4)+"px";
+    document.body.append(m);const z=window.VVFZoom||1,q=anchor.getBoundingClientRect(),r={right:q.right/z,bottom:q.bottom/z,top:q.top/z},vw=innerWidth/z,vh=innerHeight/z;
+    m.style.left=Math.max(8,Math.min(r.right-m.offsetWidth,vw-m.offsetWidth-8))+"px";
+    m.style.top=(r.bottom+m.offsetHeight+8>vh?Math.max(8,r.top-m.offsetHeight-4):r.bottom+4)+"px";
     const close=e=>{if(e.type==="keydown"&&e.key!=="Escape")return;if(e.type==="pointerdown"&&m.contains(e.target))return;m.remove();removeEventListener("pointerdown",close,true);removeEventListener("keydown",close,true);anchor.focus?.();};
     m.onclick=e=>{const b=e.target.closest("[data-i]");if(b){m.remove();items[b.dataset.i].f();}};
     setTimeout(()=>{addEventListener("pointerdown",close,true);addEventListener("keydown",close,true);});
@@ -352,7 +352,7 @@ window.VVFChat=(()=>{
     stop();sb=client;me=profile;S=fresh();root=document.getElementById("messagesPane");shell();
     const {data}=await sb.from("user_settings").select("category_labels,presence_visibility").eq("user_id",me.id).maybeSingle();if(data)Object.assign(S.labels,data.category_labels);
     sb.rpc("heartbeat").then(()=>{});await loadPeople();await loadConvs();
-    db=sb.channel("vvf-db").on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},p=>incoming(p.new)).on("postgres_changes",{event:"*",schema:"public",table:"message_reactions"},redo).on("postgres_changes",{event:"*",schema:"public",table:"conversation_pins"},redo).subscribe(s=>{if(s==="SUBSCRIBED"){if(starting)visible();starting=true;}});
+    db=sb.channel("utente-"+me.id,{config:{private:true}}).on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},p=>incoming(p.new)).on("postgres_changes",{event:"*",schema:"public",table:"message_reactions"},redo).on("postgres_changes",{event:"*",schema:"public",table:"conversation_pins"},redo).subscribe(s=>{if(s==="SUBSCRIBED"){if(starting)visible();starting=true;}});
     poll=setInterval(tick,45000);document.addEventListener("visibilitychange",visible);addEventListener("online",visible);
   }
   function stop(){clearInterval(poll);starting=false;document.removeEventListener("visibilitychange",visible);removeEventListener("online",visible);if(sb){db&&sb.removeChannel(db);room&&sb.removeChannel(room);}db=room=null;stopAudio();stopRec(true);document.querySelectorAll("dialog.modal,.menu").forEach(x=>x.remove());document.body.classList.remove("chat-open");if(root)root.innerHTML="";S=null;}
