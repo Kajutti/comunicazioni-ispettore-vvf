@@ -59,7 +59,7 @@
       </nav>
       <section id="messagesPane" class="pane messenger"></section>
       <section id="officialPane" class="panel pane hidden">
-        <div class="section-head"><div><h2>Comunicazioni ufficiali</h2><p>Avvisi dell'Ispettore.</p></div></div>
+        <div class="section-head"><div><h2>Comunicazioni ufficiali</h2><p>Avvisi di Ispettore e Vice Ispettore. Una volta pubblicati non si possono modificare.</p></div></div>
         <div id="officialList" class="list"><p class="muted">Caricamento…</p></div>
         <form id="officialForm" class="compose hidden"><h3>Pubblica comunicazione</h3><input id="officialTitle" placeholder="Titolo" maxlength="180" required><textarea id="officialBody" placeholder="Testo della comunicazione" required></textarea><button class="primary">Pubblica</button></form>
       </section>
@@ -70,8 +70,7 @@
           <button type="button" class="admin-subtab" data-admin-tab="receiptsSection">Conferme di lettura</button>
         </nav>
         <div id="personnelSection" class="admin-tab-panel">
-          <div class="admin-section"><h3>Gestione personale</h3><p>Aggiungi Comandanti e gestisci gli account esistenti.</p>
-            <div class="section-head"><div><h2>Gestione personale</h2><p>Invita i Comandanti. Solo l’Ispettore può nominare un Vice Ispettore. L’assegnazione al Corpo si effettua nella scheda del Corpo.</p></div></div>
+          <div class="admin-section"><div class="section-head"><div><h2>Gestione personale</h2><p>Invita i Comandanti. Solo l’Ispettore può nominare un Vice Ispettore. L’assegnazione al Corpo si effettua nella scheda del Corpo.</p></div></div>
             <form id="personnelForm" class="compose">
               <input id="personNome" placeholder="Nome" required maxlength="80">
               <input id="personCognome" placeholder="Cognome" required maxlength="80">
@@ -95,15 +94,27 @@
         </div>
       </section>
       <section id="settingsPane" class="panel pane hidden">
-        <div class="section-head"><div><h2>Impostazioni</h2></div><div class="row"><button id="themeToggle" class="quiet" type="button" aria-label="Cambia tema">Tema scuro</button><button id="logout" class="quiet hidden">Esci</button></div></div>
-      <details id="profileDetailsPanel" class="plain" open><summary>I miei dati</summary><form id="myProfileForm" class="compose"><label for="myProfileNome">Nome</label><input id="myProfileNome" maxlength="80" required><label for="myProfileCognome">Cognome</label><input id="myProfileCognome" maxlength="80" required><label for="myProfileCellulare">Cellulare</label><input id="myProfileCellulare" type="tel" maxlength="30"><label for="myProfileEmail">E-mail (non modificabile)</label><input id="myProfileEmail" type="email" disabled>
-<label for="pushPreviewToggle">Anteprima nelle notifiche</label><label class="group-posting-setting"><input id="pushPreviewToggle" type="checkbox"> Mostra il contenuto dei messaggi nelle notifiche push</label>
-<div class="inline-form"><button type="button" id="enablePush" class="secondary">Attiva notifiche push</button><button type="button" id="disablePush" class="secondary">Disattiva notifiche</button></div>
-<p id="pushStatus" class="status" role="status"></p>
-<label for="autoLockMinutes">Blocco automatico per inattività</label>
-<select id="autoLockMinutes"><option value="1">1 minuto</option><option value="5" selected>5 minuti</option><option value="10">10 minuti</option><option value="15">15 minuti</option><option value="30">30 minuti</option></select>
-<div class="inline-form"><button type="button" id="refreshSessions" class="secondary">Aggiorna dispositivi collegati</button></div>
-<div id="deviceSessionList" class="device-session-list"><p class="muted">Caricamento dispositivi…</p></div><button class="primary" type="submit">Salva i miei dati</button><p id="myProfileStatus" class="status" role="status"></p></form></details>
+        <div class="section-head"><h2>Impostazioni</h2><div class="row"><button id="themeToggle" class="secondary" type="button">Tema scuro</button><button id="logout" class="secondary hidden">Esci</button></div></div>
+        <div id="profileDetailsPanel">
+          <form id="myProfileForm" class="box"><h3>Il mio profilo</h3>
+            <div class="photo"><span id="myPhoto" class="av"></span><div><div class="row"><button type="button" id="photoPick" class="secondary">Scegli una foto</button><button type="button" id="photoDel" class="secondary" hidden>Togli</button></div><p id="photoStatus" class="status" role="status"></p></div><input id="photoFile" type="file" accept="image/*" hidden></div>
+            <div class="two"><label>Nome<input id="myProfileNome" maxlength="80" required></label><label>Cognome<input id="myProfileCognome" maxlength="80" required></label><label>Cellulare<input id="myProfileCellulare" type="tel" maxlength="30"></label><label>E-mail (non modificabile)<input id="myProfileEmail" type="email" disabled></label></div>
+            <button class="primary" type="submit">Salva profilo</button><p id="myProfileStatus" class="status" role="status"></p></form>
+          <form id="privacyForm" class="box"><h3>Privacy e categorie</h3>
+            <label>Chi vede quando sono online e il mio ultimo accesso<select id="presenceWho"><option value="all">Tutti</option><option value="managers">Solo Ispettore e Vice Ispettore</option><option value="nobody">Nessuno</option></select></label>
+            <p class="note">Nomi delle tre categorie di chat. La terza non invia notifiche.</p>
+            <div class="three"><label>Prima<input id="lab_favorite" maxlength="24"></label><label>Seconda<input id="lab_normal" maxlength="24"></label><label>Terza, senza notifiche<input id="lab_silent" maxlength="24"></label></div>
+            <button class="primary" type="submit">Salva</button><p id="privacyStatus" class="status" role="status"></p></form>
+          <div class="box"><h3>Notifiche</h3>
+            <label class="check"><input id="pushPreviewToggle" type="checkbox"> Mostra il testo dei messaggi nelle notifiche</label>
+            <div class="row"><button type="button" id="enablePush" class="primary">Attiva notifiche</button><button type="button" id="disablePush" class="secondary">Disattiva notifiche</button></div>
+            <p class="note">Su iPhone funzionano solo dopo aver aggiunto l'app alla schermata Home.</p><p id="pushStatus" class="status" role="status"></p></div>
+          <div class="box"><h3>Blocco automatico</h3>
+            <label>Blocca l'app dopo<select id="autoLockMinutes"><option value="1">1 minuto</option><option value="5" selected>5 minuti</option><option value="10">10 minuti</option><option value="15">15 minuti</option><option value="30">30 minuti</option></select></label>
+            <form id="pinForm"><div id="pinOff"><p class="note">Senza PIN, il blocco ti fa uscire dall'app. Con il PIN rientri con 6 cifre, solo su questo dispositivo.</p><div class="two"><label>Nuovo PIN<input id="pinNew" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><label>Ripeti PIN<input id="pinAgain" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label></div><button class="primary" type="submit">Attiva PIN</button></div>
+            <div id="pinOn" hidden><div class="row"><button type="button" id="lockNow" class="primary">Blocca adesso</button><button type="button" id="pinRemove" class="secondary">Rimuovi PIN</button></div></div></form><p id="pinStatus" class="status" role="status"></p></div>
+          <div class="box"><h3>Dispositivi collegati</h3><div id="deviceSessionList" class="device-session-list"><p class="muted">Caricamento dispositivi…</p></div><button type="button" id="refreshSessions" class="secondary">Aggiorna elenco</button></div>
+        </div>
       </section>
       <section id="filesPane" class="panel pane hidden">
         <div class="section-head"><div><h2>Archivio documenti</h2><p>File condivisi con gli utenti autorizzati.</p></div></div>
@@ -116,6 +127,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./assets/config.js"></script>
   <script src="./assets/chat.js?v=60"></script>
+  <script src="./assets/settings.js?v=60"></script>
   <script src="./assets/app.js?v=60"></script>
 </body>
 </html>

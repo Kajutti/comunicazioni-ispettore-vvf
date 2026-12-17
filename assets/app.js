@@ -38,7 +38,7 @@
       }
       return;
     }
-    if (session) await enter();
+    if (session) await enter(true);
   }
 
   async function loadCandidateTransferPanel(){
@@ -184,15 +184,19 @@
     say("pushStatus","Preferenza anteprima aggiornata.");
   });
 
-  let autoLockMinutes=5,autoLockTimer=null,lastActivityAt=Date.now(),sessionCheckBusy=false;
+  let autoLockMinutes=5,autoLockTimer=null,lastActivityAt=Date.now(),sessionCheckBusy=false,lastTouch=0;
+  window.addEventListener("vvf-unlocked",()=>resetAutoLockTimer());
   function resetAutoLockTimer(){
     if(!profile||profile.role==="ispettore_designato")return;
+    if(window.VVFSettings.locked)return;
+    if(Date.now()-lastTouch>5000){lastTouch=Date.now();window.VVFSettings.touch();}
     lastActivityAt=Date.now();
     clearTimeout(autoLockTimer);
     autoLockTimer=setTimeout(()=>lockApp("Sessione bloccata per inattività. Accedi nuovamente."),autoLockMinutes*60*1000);
   }
-  async function lockApp(reason){
+  async function lockApp(reason,force=false){
     if(!profile)return;
+    if(!force&&window.VVFSettings.lock()){clearTimeout(autoLockTimer);return;}
     clearTimeout(autoLockTimer);profile=null;window.VVFChat.stop();document.body.classList.remove("in-app");
     await sb.auth.signOut({scope:"local"});
     $("appView").classList.add("hidden");$("loginView").classList.remove("hidden");$("logout").classList.add("hidden");
@@ -203,7 +207,7 @@
     sessionCheckBusy=true;
     try{
       const {data,error}=await sb.rpc("is_active_user");
-      if(!error&&data===false)await lockApp("Sessione revocata da un altro dispositivo. Accedi nuovamente.");
+      if(!error&&data===false)await lockApp("Sessione revocata da un altro dispositivo. Accedi nuovamente.",true);
     }finally{sessionCheckBusy=false;}
   }
   ["pointerdown","keydown","touchstart","scroll"].forEach(eventName=>
@@ -247,11 +251,12 @@
     });
     if(!list.children.length)list.textContent="Nessuna sessione attiva.";
   }
-  async function loadSecuritySettings(){
+  async function loadSecuritySettings(restored){
     const {data,error}=await sb.from("profiles").select("auto_lock_minutes").eq("id",profile.id).single();
     if(error){say("pushStatus","Impostazioni sicurezza non disponibili: "+error.message);return;}
     autoLockMinutes=Number(data.auto_lock_minutes)||5;
     $("autoLockMinutes").value=String(autoLockMinutes);
+    if(restored&&window.VVFSettings.mustLock(profile.id,autoLockMinutes))window.VVFSettings.lock();else window.VVFSettings.fresh();
     resetAutoLockTimer();
     await loadDeviceSessions();
   }
@@ -263,7 +268,7 @@
     autoLockMinutes=value;resetAutoLockTimer();
   });
 
-  async function enter() {
+  async function enter(restored=false) {
     const {data:{user}} = await sb.auth.getUser();
     if (!user) return;
     const {data:sessionActive,error:sessionCheckError}=await sb.rpc("is_active_user");
@@ -318,15 +323,16 @@
     $("adminTab").classList.toggle("hidden",!isManager(profile.role));
     $("adminTab").setAttribute("aria-hidden",String(!isManager(profile.role)));
     $("transferInspectorPanel")?.classList.toggle("hidden",profile.role!=="ispettore");
-    await loadSecuritySettings();
-    const startupTasks=[window.VVFChat.start(sb,profile),loadOfficial(),loadFiles()];
+    await window.VVFSettings.start(sb,profile,t=>lockApp(t,true));
+    await loadSecuritySettings(restored);
+    const startupTasks=[window.VVFChat.start(sb,profile).then(()=>window.VVFSettings.photo()),loadOfficial(),loadFiles()];
     if(isManager(profile.role)){
       startupTasks.push(loadAdminPanel());
     }
     // Un errore in una sezione non deve bloccare il caricamento delle altre.
+    await startupTasks[0];
     await Promise.allSettled(startupTasks);
     if ($("myProfileForm")) { $("myProfileNome").value=profile.nome||""; $("myProfileCognome").value=profile.cognome||""; $("myProfileCellulare").value=profile.cellulare||""; $("myProfileEmail").value=profile.email||""; }
-    if(isManager(profile.role)) await loadAdminPanel();
     if(profile.role==="ispettore") await loadInspectorTransferPanel();
     const notificationUrl=new URLSearchParams(location.search);
     const requestedConversation=notificationUrl.get("conversation");
@@ -456,7 +462,7 @@
   const loadConversations=()=>window.VVFChat.refresh();
   async function loadOfficial(){
     const {data,error}=await sb.from("official_notices")
-      .select("id,title,body,created_at")
+      .select("id,title,body,created_at,author_name,author_role")
       .order("created_at",{ascending:false});
 
     const el=$("officialList");
@@ -476,7 +482,7 @@
       const body=document.createElement("p");
       body.textContent=n.body;
       const meta=document.createElement("small");
-      meta.textContent=new Date(n.created_at).toLocaleString("it-IT")+" · Ispettore";
+      meta.textContent=new Date(n.created_at).toLocaleString("it-IT")+" · "+(n.author_name||"Ispettore")+(n.author_role==="vice_ispettore"?", Vice Ispettore":n.author_role==="ispettore"?", Ispettore":"");
       content.append(title,body,meta);
       article.append(content);
       if(isManager(profile.role)){
@@ -658,8 +664,8 @@
     const el=$("receiptList");
     const [n,r,p]=await Promise.all([
       sb.from("official_notices").select("id,title").order("created_at",{ascending:false}),
-      sb.from("notice_reads").select("notice_id,user_id,read_at"),
-      sb.from("profiles").select("id,display_name,nome,cognome")
+      sb.from("notice_reads").select("notice_id,user_id,read_at,reader_name"),
+      sb.from("profiles").select("id,display_name,nome,cognome,role,is_active")
     ]);
     const err=n.error||r.error||p.error;
     if(err){el.textContent="Errore: "+err.message;return;}
@@ -671,8 +677,10 @@
       const box=document.createElement("div");
       const title=document.createElement("strong");title.textContent=notice.title;
       const count=document.createElement("small");count.textContent=reads.length+" conferme";
-      const detail=document.createElement("p");detail.textContent=reads.length?reads.map(x=>(names.get(x.user_id)||"Utente")+" · "+new Date(x.read_at).toLocaleString("it-IT")).join("\n"):"Nessuna conferma";
-      box.append(title,count,detail);row.append(box);el.append(row);
+      const detail=document.createElement("p");detail.textContent=reads.length?reads.map(x=>(x.reader_name||names.get(x.user_id)||"Utente")+" · "+new Date(x.read_at).toLocaleString("it-IT")).join("\n"):"Nessuna conferma";
+      const missing=(p.data||[]).filter(x=>x.is_active&&x.role==="comandante"&&!reads.some(y=>y.user_id===x.id));
+      const todo=document.createElement("p");todo.className="todo";todo.textContent=missing.length?"Non ancora confermata da: "+missing.map(x=>names.get(x.id)).join(", "):"";
+      box.append(title,count,detail,todo);row.append(box);el.append(row);
     });
     if(!el.children.length)el.textContent="Nessuna comunicazione pubblicata.";
   }
