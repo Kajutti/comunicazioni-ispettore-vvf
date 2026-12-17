@@ -123,7 +123,7 @@ window.VVFChat=(()=>{
   }
 
   /* ---------- conversazione ---------- */
-  function closeChat(){stopRec(true);if(room){sb.removeChannel(room);room=null;}S.active=null;root.classList.remove("open");document.body.classList.remove("chat-open");$("#talk").innerHTML='<div class="empty"><p>Scegli una chat dall\'elenco.</p></div>';renderConvs();}
+  function closeChat(){stopRec(true);if(room){sb.removeChannel(room);room=null;}S.active=null;root.classList.remove("open");document.body.classList.remove("chat-open");$("#talk").innerHTML='<div class="empty"><h2>Scegli una chat</h2><p>La trovi nell\'elenco.</p></div>';renderConvs();}
   async function open(id,msg,at){
     let c=S.convs.find(x=>x.id===id);if(!c){await loadConvs();c=S.convs.find(x=>x.id===id);}if(!c)return toast("Chat non disponibile.");
     stopRec(true);if(room){sb.removeChannel(room);room=null;}
@@ -171,7 +171,7 @@ window.VVFChat=(()=>{
     return`<a class="doc" href="${esc(u)}" target="_blank" rel="noopener">${ic("file")}<span><strong>${esc(m.attachment_name)}</strong><small>${size(m.attachment_size)}</small></span></a>`;};
   const bubble=(m,prev)=>{const mine=m.sender_id===me.id,first=!prev||prev.sender_id!==m.sender_id||dayKey(prev.created_at)!==dayKey(m.created_at),q=m.reply_to_id&&S.msgs.find(x=>x.id===m.reply_to_id),g=new Map();
     (S.react.get(m.id)||[]).forEach(r=>{const x=g.get(r.emoji)||{n:0,mine:false,who:[]};x.n++;x.mine||=r.user_id===me.id;x.who.push(nameOf(r.user_id));g.set(r.emoji,x);});
-    return `<div class="bub ${mine?"mine":""} ${first?"first":""} ${m.attachment_mime?.startsWith("image/")?"has-pic":""}" data-id="${m.id}">${!mine&&first&&S.active.kind==="group"?`<span class="from h${hue(m.sender_id)}">${esc(nameOf(m.sender_id,m.sender_name_snapshot))}</span>`:""}${m.is_forwarded?'<small class="fwd">Inoltrato</small>':""}${m.reply_to_id?`<button class="quote" data-q="${m.reply_to_id}"><b>${q?esc(q.sender_id===me.id?"Tu":nameOf(q.sender_id,q.sender_name_snapshot)):"Messaggio precedente"}</b><span>${q?esc((q.body||kindText(q.attachment_mime,q.attachment_name)).slice(0,160)):"Premi per vederlo"}</span></button>`:""}${m.attachment_path?att(m):""}${m.body?`<span class="txt">${link(m.body)}</span>`:""}<span class="meta">${S.saved.has(m.id)?ic("star"):""}<time>${hm(m.created_at)}</time></span><button class="icon bub-more" aria-label="Azioni messaggio">${ic("down")}</button>${g.size?`<span class="reacts">${[...g].map(([e,x])=>`<button data-e="${esc(e)}" class="${x.mine?"on":""}" title="${esc(x.who.join(", "))}">${esc(e)}${x.n>1?" "+x.n:""}</button>`).join("")}</span>`:""}</div>`;};
+    return `<div class="bub ${S.fresh===m.id?"pop":""} ${mine?"mine":""} ${first?"first":""} ${m.attachment_mime?.startsWith("image/")?"has-pic":""}" data-id="${m.id}">${!mine&&first&&S.active.kind==="group"?`<span class="from h${hue(m.sender_id)}">${esc(nameOf(m.sender_id,m.sender_name_snapshot))}</span>`:""}${m.is_forwarded?'<small class="fwd">Inoltrato</small>':""}${m.reply_to_id?`<button class="quote" data-q="${m.reply_to_id}"><b>${q?esc(q.sender_id===me.id?"Tu":nameOf(q.sender_id,q.sender_name_snapshot)):"Messaggio precedente"}</b><span>${q?esc((q.body||kindText(q.attachment_mime,q.attachment_name)).slice(0,160)):"Premi per vederlo"}</span></button>`:""}${m.attachment_path?att(m):""}${m.body?`<span class="txt">${link(m.body)}</span>`:""}<span class="meta">${S.saved.has(m.id)?ic("star"):""}<time>${hm(m.created_at)}</time></span><button class="icon bub-more" aria-label="Azioni messaggio">${ic("down")}</button>${g.size?`<span class="reacts">${[...g].map(([e,x])=>`<button data-e="${esc(e)}" class="${x.mine?"on":""}" title="${esc(x.who.join(", "))}">${esc(e)}${x.n>1?" "+x.n:""}</button>`).join("")}</span>`:""}</div>`;};
   function render(){
     const b=$("#msgs");if(!b)return;let h="",seen=false;
     S.msgs.forEach((m,i)=>{const p=S.msgs[i-1];if(!p||dayKey(p.created_at)!==dayKey(m.created_at))h+=`<div class="sep"><span>${day(m.created_at)}</span></div>`;if(!seen&&S.newFrom&&m.sender_id!==me.id&&m.created_at>S.newFrom){seen=true;h+='<div class="sep new"><span>Nuovi messaggi</span></div>';}h+=bubble(m,p);});
@@ -189,7 +189,7 @@ window.VVFChat=(()=>{
   let hintTimer;
   function status(text){
     const e=$("#st");if(!e||!S.active)return;clearTimeout(hintTimer);e.classList.toggle("live",!!text);
-    if(text){e.textContent=text;hintTimer=setTimeout(()=>status(),text.includes("registrando")?6000:3000);return;}
+    if(text){e.innerHTML=esc(text.replace("…",""))+'<i class="dots"><i></i><i></i><i></i></i>';hintTimer=setTimeout(()=>status(),text.includes("registrando")?6000:3000);return;}
     const c=S.active,p=person(c.other_user_id);
     e.textContent=c.closed_at?"Conversazione chiusa":c.kind==="group"?c.member_count+(c.member_count===1?" partecipante":" partecipanti"):!p?"":!p.active?"Account non attivo":p.online?"Online":p.last_seen_at?`Ultimo accesso ${day(p.last_seen_at).toLowerCase()} alle ${hm(p.last_seen_at)}`:roleName(p.role);
   }
@@ -200,9 +200,9 @@ window.VVFChat=(()=>{
   async function incoming(m){
     if(S.active?.id===m.conversation_id&&!S.msgs.some(x=>x.id===m.id)){
       await sign([m]);if(S.active?.id!==m.conversation_id||S.msgs.some(x=>x.id===m.id))return;
-      const stick=atEnd(160)||m.sender_id===me.id,playing=!!cur;S.msgs.push(m);S.msgs.sort((a,b)=>a.created_at<b.created_at?-1:1);
+      const stick=atEnd(160)||m.sender_id===me.id,playing=!!cur;S.msgs.push(m);S.msgs.sort((a,b)=>a.created_at<b.created_at?-1:1);S.fresh=m.id;
       if(playing)$("#msgs").insertAdjacentHTML("beforeend",bubble(m,S.msgs.at(-2)));else render();
-      if(stick)end();else $("#toEnd").hidden=false;if(m.sender_id!==me.id){status();read();}
+      S.fresh=null;if(stick)end();else $("#toEnd").hidden=false;if(m.sender_id!==me.id){status();read();}
     }
     soon();
   }

@@ -122,15 +122,17 @@
     const base64=(value+padding).replace(/-/g,"+").replace(/_/g,"/");
     return Uint8Array.from(atob(base64),char=>char.charCodeAt(0));
   };
+  async function deviceSub(){try{return await (await navigator.serviceWorker.getRegistration()).pushManager.getSubscription();}catch{return null;}}
   async function loadPushPreferences(){
     const {data,error}=await sb.from("profiles").select("push_enabled,push_preview").eq("id",profile.id).single();
     if(error){say("pushStatus","Impostazioni notifiche non disponibili: "+error.message);return;}
-    pushEnabled=!!data.push_enabled;
+    const here=await deviceSub();
+    pushEnabled=!!data.push_enabled&&!!here;
     $("pushPreviewToggle").checked=!!data.push_preview;
     $("enablePush").classList.toggle("hidden",pushEnabled);
     $("disablePush").classList.toggle("hidden",!pushEnabled);
     $("pushPreviewToggle").disabled=!pushEnabled;
-    say("pushStatus",pushEnabled?"Notifiche push attive su questo account.":"Notifiche push disattivate.");
+    say("pushStatus",pushEnabled?"Notifiche attive su questo dispositivo.":"Notifiche non attive su questo dispositivo.");
   }
   $("enablePush")?.addEventListener("click",async()=>{
     const button=$("enablePush");
@@ -171,8 +173,8 @@
         const {error}=await sb.from("push_subscriptions").delete().eq("user_id",profile.id).eq("endpoint",endpoint);
         if(error)throw error;
       }
-      const {error:prefError}=await sb.rpc("update_my_push_preferences",{p_enabled:false,p_preview:false});
-      if(prefError)throw prefError;
+      const {data:others}=await sb.from("push_subscriptions").select("id").eq("user_id",profile.id);
+      if(!others?.length){const {error:prefError}=await sb.rpc("update_my_push_preferences",{p_enabled:false,p_preview:false});if(prefError)throw prefError;}
       await loadPushPreferences();
     }catch(error){say("pushStatus","Disattivazione non riuscita: "+(error?.message||String(error)));}
     finally{button.disabled=false;}
@@ -417,6 +419,8 @@
   });
 
   $("logout").addEventListener("click",async()=>{
+    try{const sub=await deviceSub();
+      if(sub){await sb.from("push_subscriptions").delete().eq("user_id",profile.id).eq("endpoint",sub.endpoint);await sub.unsubscribe();}}catch{}
     window.VVFChat.stop();
     await sb.auth.signOut();
     location.reload();
@@ -825,6 +829,10 @@
 
   boot();
 
+  navigator.serviceWorker?.addEventListener("message",e=>{
+    if(!e.data?.vvfOpen||!profile)return;const q=new URL(e.data.vvfOpen).searchParams,id=q.get("conversation");
+    document.querySelector('.tab[data-tab="'+(id?"messages":"official")+'"]')?.click();if(id)window.VVFChat.open(id);else loadOfficial();
+  });
   if("serviceWorker" in navigator)
     window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 

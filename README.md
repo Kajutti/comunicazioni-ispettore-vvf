@@ -1,22 +1,13 @@
 # Comunicazioni Ispettore VVF
 
-PWA per comunicazioni riservate tra Ispettore e comandanti dei corpi assegnati.
+App web (PWA) per le comunicazioni riservate tra Ispettore, Vice Ispettore e Comandanti. Pubblicata con GitHub Pages dal ramo `main`.
 
-## Stato
-Base applicativa iniziale: interfaccia PWA, autenticazione Supabase, messaggi, canale ufficiale e archivio documenti. Prima dell'uso reale vanno configurati Supabase, le variabili e-mail e i primi account. Non inserire dati reali finché non sono completati test e revisione delle policy.
+- `assets/chat.js`: schermata delle chat. `assets/settings.js`: impostazioni e PIN. `assets/app.js`: accesso, comunicazioni ufficiali, documenti, gestione.
+- `assets/theme.css`: colori, caratteri e sfondi. Caratteri Barlow, licenza OFL in `assets/fonts`.
+- `demo/`: anteprima con dati finti. `python3 demo/build.py anteprima.html`
 
-## Avvio
-1. Creare un progetto Supabase.
-2. Eseguire `supabase/schema.sql` nell'SQL Editor.
-3. In Authentication disabilitare le registrazioni pubbliche e creare gli account su invito.
-4. Copiare URL e chiave anonima del progetto in `assets/config.js`.
-5. Pubblicare il contenuto del repository con GitHub Pages (root, branch `main`).
-6. Configurare il provider SMTP in Supabase Auth per le e-mail di accesso/reset.
-7. Configurare e distribuire la Edge Function `notify` solo dopo aver scelto un provider e-mail e inserito i segreti.
-
-## Ruoli previsti
-- `ispettore`: amministrazione completa e comunicazioni ufficiali.
-- `comandante`: accesso alle conversazioni e ai documenti autorizzati per i propri corpi.
+## Database
+Il riferimento e' il progetto Supabase: **i file SQL in questa cartella non bastano a ricostruirlo**. La cronologia completa, compresa `nuova_chat_fase1`, e' in Supabase, Database, Migrations (si scarica con `supabase db pull`). Anche la funzione `admin-update-personnel` e' solo su Supabase.
 
 ## Sicurezza
-Le autorizzazioni effettive sono applicate da PostgreSQL RLS, non dalla sola interfaccia. Le chiavi `service_role` non devono mai essere inserite nel frontend. Prima del rilascio verificare le policy con account di prova appartenenti a corpi diversi.
+I permessi sono applicati dal database (RLS): ognuno legge solo le chat di cui fa parte, Ispettore compreso. Mai inserire la chiave `service_role` in questi file.

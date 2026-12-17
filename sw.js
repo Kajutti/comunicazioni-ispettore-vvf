@@ -1,5 +1,5 @@
-const CACHE="comunicazioni-vvf-v60";
-const ASSETS=["./","./index.html","./manifest.webmanifest","./assets/app.css","./assets/chat.css","./assets/chat.js","./assets/settings.js","./assets/app.js","./assets/config.js","./assets/icon.svg"];
+const CACHE="comunicazioni-vvf-v61";
+const ASSETS=["./","./index.html","./manifest.webmanifest","./assets/app.css","./assets/chat.css","./assets/chat.js","./assets/settings.js","./assets/app.js","./assets/config.js","./assets/icon.svg","./assets/theme.css","./assets/curve.svg","./assets/monti.svg"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 // Prima la rete: gli aggiornamenti arrivano subito. La copia locale serve solo senza connessione.
@@ -14,11 +14,11 @@ self.addEventListener("push",event=>{
   const title=payload.title||"Comunicazioni VVF";
   const options={
     body:payload.body||"Hai ricevuto una nuova comunicazione.",
-    icon:"./assets/icon.svg",
-    badge:"./assets/icon.svg",
+    icon:"./assets/icon-192.png",
+    badge:"./assets/badge-96.png",
     data:{url:payload.url||"./"},
     tag:payload.conversation_id||"comunicazione-vvf",
-    renotify:false
+    renotify:true
   };
   event.waitUntil(self.registration.showNotification(title,options));
 });
@@ -28,7 +28,7 @@ self.addEventListener("notificationclick",event=>{
   event.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(list=>{
     for(const client of list){
       if(new URL(client.url).origin===self.location.origin){
-        return client.navigate(target).then(()=>client.focus());
+        client.postMessage({vvfOpen:target});return client.focus();
       }
     }
     return clients.openWindow(target);
