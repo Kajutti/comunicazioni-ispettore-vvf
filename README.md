@@ -17,3 +17,6 @@ I permessi sono applicati dal database (RLS): ognuno legge solo le chat di cui f
 
 ## Moduli PDF
 `assets/forms.js`: preparazione dei campi, compilazione, firma a mano e copia nel bucket privato `moduli`. Librerie in `assets/vendor/` (pdf-lib, pdf.js) caricate solo quando servono.
+
+## Uso senza rete
+`assets/store.js` (IndexedDB) tiene documenti scaricati, elenco e moduli in attesa; `sw.js` tiene app e librerie. Se si aggiorna una libreria in `assets/vendor`, aumentare il numero di `LIB` in `sw.js`.

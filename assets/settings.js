@@ -66,5 +66,5 @@ window.VVFSettings=(()=>{
       showPin();say("pinStatus",ok?"PIN attivo su questo dispositivo.":"Questo browser non permette di salvare il PIN.");};
     $("pinRemove").onclick=()=>{ls.del(key());showPin();say("pinStatus","PIN rimosso.");};$("lockNow").onclick=lock;
   }
-  return{start,lock,photo:()=>me&&showPhoto(),get locked(){return !!box;},mustLock:(id,minutes)=>{const t=+ls.get("vvf-last")||0;return ls.get("vvf-locked")===id||Date.now()-t>minutes*6e4;},touch:()=>ls.set("vvf-last",Date.now()),fresh:()=>{ls.del("vvf-locked");ls.set("vvf-last",Date.now());}};
+  return{start,lock,hasPin:()=>!!(me&&pin()),offline:(p,f)=>{me=p;onOut=f;},photo:()=>me&&showPhoto(),get locked(){return !!box;},mustLock:(id,minutes)=>{const t=+ls.get("vvf-last")||0;return ls.get("vvf-locked")===id||Date.now()-t>minutes*6e4;},touch:()=>ls.set("vvf-last",Date.now()),fresh:()=>{ls.del("vvf-locked");ls.set("vvf-last",Date.now());}};
 })();

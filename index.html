@@ -7,9 +7,9 @@
   <meta name="description" content="Comunicazioni riservate dell'Ispettore VVF">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/stemma-192.png" type="image/png">
-  <link rel="stylesheet" href="./assets/app.css?v=75">
-  <link rel="stylesheet" href="./assets/chat.css?v=75">
-  <link rel="stylesheet" href="./assets/theme.css?v=75">
+  <link rel="stylesheet" href="./assets/app.css?v=76">
+  <link rel="stylesheet" href="./assets/chat.css?v=76">
+  <link rel="stylesheet" href="./assets/theme.css?v=76">
   <link rel="apple-touch-icon" href="./assets/stemma-180.png">
   <meta name="apple-mobile-web-app-title" content="Ispettore">
   <title>Ispettore</title>
@@ -134,7 +134,7 @@
             <form id="pinForm"><div id="pinOff"><p class="note">Senza PIN, il blocco ti fa uscire dall'app. Con il PIN rientri con 6 cifre, solo su questo dispositivo.</p><div class="two"><label>Nuovo PIN<input id="pinNew" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label><label>Ripeti PIN<input id="pinAgain" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label></div><button class="primary" type="submit">Attiva PIN</button></div>
             <div id="pinOn" hidden><div class="row"><button type="button" id="lockNow" class="primary">Blocca adesso</button><button type="button" id="pinRemove" class="secondary">Rimuovi PIN</button></div></div></form><p id="pinStatus" class="status" role="status"></p></div>
           <div class="box"><h3>Dispositivi collegati</h3><div id="deviceSessionList" class="device-session-list"><p class="muted">Caricamento dispositivi…</p></div><button type="button" id="refreshSessions" class="secondary">Aggiorna elenco</button></div>
-          <p class="note" style="text-align:center">Versione 75</p>
+          <p class="note" style="text-align:center">Versione 76</p>
         </div>
       </section>
       <section id="filesPane" class="panel pane hidden">
@@ -142,20 +142,22 @@
         <div class="docbar"><button type="button" id="docUpload" class="primary">Carica documenti</button><button type="button" id="docLink" class="secondary" hidden>Aggiungi link</button><button type="button" id="docFolderNew" class="secondary" hidden>Nuova cartella</button><button type="button" id="docFolderEdit" class="secondary" hidden>Modifica cartella</button></div>
         <input id="fileInput" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.mp3,audio/mpeg" multiple hidden>
         <input id="docSearch" type="search" placeholder="Cerca un documento o una cartella" aria-label="Cerca un documento o una cartella">
+        <div id="docOffline" class="docoff" hidden></div>
         <button type="button" id="docBack" class="docback" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Tutte le cartelle</button>
         <div id="fileList" class="list"><p class="muted">Caricamento…</p></div>
       </section>    </section>
   </main>
   <footer>Accesso riservato · Comunicazioni VVF</footer>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./assets/vendor/supabase.js"></script>
   <script src="./assets/config.js"></script>
-  <script src="./assets/phone.js?v=75"></script>
-  <script src="./assets/chat.js?v=75"></script>
-  <script src="./assets/settings.js?v=75"></script>
-  <script src="./assets/look.js?v=75"></script>
-  <script src="./assets/forms.js?v=75"></script>
-  <script src="./assets/docs.js?v=75"></script>
-  <script src="./assets/org.js?v=75"></script>
-  <script src="./assets/app.js?v=75"></script>
+  <script src="./assets/phone.js?v=76"></script>
+  <script src="./assets/chat.js?v=76"></script>
+  <script src="./assets/settings.js?v=76"></script>
+  <script src="./assets/look.js?v=76"></script>
+  <script src="./assets/store.js?v=76"></script>
+  <script src="./assets/forms.js?v=76"></script>
+  <script src="./assets/docs.js?v=76"></script>
+  <script src="./assets/org.js?v=76"></script>
+  <script src="./assets/app.js?v=76"></script>
 </body>
 </html>

@@ -28,7 +28,23 @@
   }
   const alreadyActive = "Questo link è già stato usato o è scaduto. Se hai già scelto la password, accedi qui con la tua e-mail. Altrimenti chiedi un nuovo link.";
 
+  /* Senza rete: si entra con l'ultimo accesso riuscito e si lavora sui documenti del dispositivo. */
+  const OFF="vvf-offline";
+  const lastUser=()=>{try{return JSON.parse(localStorage.getItem(OFF));}catch{return null;}};
+  function forget(){try{localStorage.removeItem(OFF);}catch{}}
+  async function goOffline(){
+    const p=lastUser();if(!p)return false;
+    profile=p;autoLockMinutes=p.minutes||5;document.body.classList.add("in-app","offline");
+    $("loginView").classList.add("hidden");$("appView").classList.remove("hidden");
+    $("welcomeTitle").textContent="Ciao"+(p.nome?", "+p.nome.trim().split(/\s+/)[0]:"");$("roleChip").textContent=ROLE[p.role]||"";
+    window.VVFSettings.offline(p,t=>lockApp(t,true));
+    if(window.VVFSettings.mustLock(p.id,autoLockMinutes))window.VVFSettings.lock();else window.VVFSettings.fresh();
+    resetAutoLockTimer();document.querySelector('.tab[data-tab="files"]').click();await loadFiles();
+    let trying=false;const back=async()=>{if(trying||document.querySelector("dialog[open]:not(.lock)"))return;trying=true;if(await window.VVFStore.reachable())location.reload();trying=false;};
+    addEventListener("online",back);setInterval(back,10000);return true;
+  }
   async function boot() {
+    if(!location.hash&&lastUser()&&!(await window.VVFStore.reachable())&&await goOffline())return;
     const hashParams = new URLSearchParams(location.hash.slice(1));
     inviteToken = hashParams.get("invito");
     const setupType = inviteToken ? "invite" : hashParams.get("type");
@@ -221,13 +237,16 @@
   async function lockApp(reason,force=false){
     if(!profile)return;
     if(!force&&window.VVFSettings.lock()){clearTimeout(autoLockTimer);return;}
-    clearTimeout(autoLockTimer);profile=null;window.VVFChat.stop();document.body.classList.remove("in-app");
+    // Senza rete e senza PIN non si potrebbe piu' rientrare: si resta dentro fino al ritorno della connessione.
+    if(!force&&document.body.classList.contains("offline"))return;
+    clearTimeout(autoLockTimer);profile=null;window.VVFChat.stop();document.body.classList.remove("in-app");forget();
+    if(document.body.classList.contains("offline")){for(const k of Object.keys(localStorage))if(/^sb-.*auth-token/.test(k))localStorage.removeItem(k);location.reload();return;}
     await sb.auth.signOut({scope:"local"});
     $("appView").classList.add("hidden");$("loginView").classList.remove("hidden");$("logout").classList.add("hidden");
     say("loginStatus",reason);
   }
   async function checkActiveSession(){
-    if(!profile||sessionCheckBusy)return;
+    if(!profile||document.body.classList.contains("offline")||sessionCheckBusy)return;
     sessionCheckBusy=true;
     try{
       const {data,error}=await sb.rpc("is_active_user");
@@ -294,9 +313,11 @@
 
   async function enter(restored=false) {
     const {data:{user}} = await sb.auth.getUser();
-    if (!user) return;
+    if (!user) { if(!(await window.VVFStore.reachable()))await goOffline(); return; }
     const {data:sessionActive,error:sessionCheckError}=await sb.rpc("is_active_user");
+    if(sessionCheckError&&!(await window.VVFStore.reachable())&&await goOffline())return;
     if(sessionCheckError||sessionActive!==true){
+      forget();
       await sb.auth.signOut({scope:"local"});
       say("loginStatus","Sessione non valida o revocata. Accedi nuovamente.");
       return;
@@ -360,6 +381,8 @@
     $("transferInspectorPanel")?.classList.toggle("hidden",profile.role!=="ispettore");
     await window.VVFSettings.start(sb,profile,t=>lockApp(t,true));
     await loadSecuritySettings(restored);
+    const before=lastUser();if(before&&before.id!==profile.id)await window.VVFDocs.wipe();
+    try{localStorage.setItem(OFF,JSON.stringify({id:profile.id,role:profile.role,nome:profile.nome,display_name:profile.display_name,minutes:autoLockMinutes}));}catch{}
     const startupTasks=[window.VVFChat.start(sb,profile).then(()=>window.VVFSettings.photo()),loadOfficial(),loadFiles()];
     if(isManager(profile.role)){
       startupTasks.push(loadAdminPanel());
@@ -459,6 +482,9 @@
   });
 
   $("logout").addEventListener("click",async()=>{
+    const left=await window.VVFStore.keys("coda:"+profile.id+":");
+    if(left.length&&!confirm("Ci sono moduli compilati che aspettano la rete. Restano su questo dispositivo e partiranno al tuo prossimo accesso. Uscire lo stesso?"))return;
+    forget();await window.VVFDocs.wipe();
     try{const sub=await deviceSub();
       if(sub){await sb.from("push_subscriptions").delete().eq("user_id",profile.id).eq("endpoint",sub.endpoint);await sub.unsubscribe();}}catch{}
     window.VVFChat.stop();

@@ -6,12 +6,12 @@ window.VVFForms=(()=>{
   const AUTO={"corpo.nome":"Nome del Corpo","corpo.indirizzo":"Indirizzo del Corpo","corpo.telefono":"Telefono del Corpo","corpo.email":"E-mail del Corpo","corpo.pec":"PEC del Corpo","corpo.partita_iva":"Partita IVA del Corpo","corpo.codice_fiscale":"Codice fiscale del Corpo","comandante":"Nome del Comandante","comandante.telefono":"Telefono del Comandante","distretto.nome":"Nome del Distretto","oggi":"Data di oggi","ora":"Ora attuale"};
   const HAND={testo:"Testo da scrivere",data:"Data da scegliere",check:"Casella da barrare",firma:"Firma"};
   const SIZE={check:[.025,.018],firma:[.32,.06],data:[.16,.02],oggi:[.16,.02],ora:[.1,.02]};
-  let sb,me,libs;
+  const K=window.VVFStore;let sb,me,libs;
   const must=({data,error})=>{if(error)throw error;return data;},toast=t=>window.VVFChat.toast(t);
   const script=s=>new Promise((ok,no)=>document.head.append(el("script",{src:s,onload:ok,onerror:()=>no(new Error("Componente PDF non caricato: controlla la connessione."))})));
   const load=()=>libs||=(async()=>{const [p]=await Promise.all([import(V+"pdf.js"),window.PDFLib||script(V+"pdf-lib.min.js")]);p.GlobalWorkerOptions.workerSrc=V+"pdf.worker.js";return p;})().catch(e=>{libs=null;throw e;});
   const openPdf=async bytes=>{const p=await load();return p.getDocument({data:bytes.slice(0),isEvalSupported:false,standardFontDataUrl:V+"fonts/"}).promise;};
-  async function fetchPdf(bucket,path){return new Uint8Array(await must(await sb.storage.from(bucket).download(path)).arrayBuffer());}
+  const raw=async b=>new Uint8Array(await b.arrayBuffer()),fetchDoc=async d=>raw(await window.VVFDocs.blob(d));
 
   /* ---- finestra a tutto schermo ---- */
   function full(title,guard){
@@ -43,7 +43,7 @@ window.VVFForms=(()=>{
   }
   async function prepare(doc){
     let dirty=false,adding=null,campi=[];const ui=full("Prepara modulo",()=>dirty);ui.body.textContent="Apertura del PDF…";
-    let pp;try{const [bytes,row]=await Promise.all([fetchPdf("documenti",doc.path),sb.from("documenti_file").select("campi").eq("path",doc.path).maybeSingle()]);const pdf=await openPdf(bytes);await testEdit(bytes);
+    let pp;try{const [bytes,row]=await Promise.all([fetchDoc(doc),sb.from("documenti_file").select("campi").eq("path",doc.path).maybeSingle()]);const pdf=await openPdf(bytes);await testEdit(bytes);
       const holder=el("div",{className:"pdfpages"});ui.body.replaceChildren(holder);pp=await pages(pdf,holder);campi=structuredClone(row.data?.campi||[]);
       if(!campi.length){campi=embedded(bytes);if(!campi.length)campi=await importFields(pp);if(campi.length){dirty=true;toast(`Trovati ${campi.length} campi nel PDF: controllali e salva.`);}}
     }catch(e){ui.body.textContent="Non riesco ad aprire questo PDF: "+why(e);return;}
@@ -122,7 +122,9 @@ window.VVFForms=(()=>{
   async function compile(doc){
     let dirty=false;const ui=full(doc.titolo.replace(/\.pdf$/i,""),()=>dirty);ui.body.textContent="Preparazione del modulo…";
     let bytes,campi,corpi;
-    try{const r=await Promise.all([fetchPdf("documenti",doc.path),sb.from("documenti_file").select("campi").eq("path",doc.path).single(),sb.rpc("dati_per_modulo"),load()]);bytes=r[0];campi=must(r[1]).campi||[];corpi=must(r[2]);}
+    try{const saved=()=>{const s=window.VVFDocs.saved();if(!s.campi[doc.path])throw new Error("ora non c'è connessione e questo modulo non è stato scaricato.");return[s.campi[doc.path],s.corpi];};
+      const info=async()=>{if(K.off())return saved();try{const [a,b]=await Promise.all([sb.from("documenti_file").select("campi").eq("path",doc.path).single(),sb.rpc("dati_per_modulo")]);return[must(a).campi||[],must(b)];}catch(e){if(K.net(e))return saved();throw e;}};
+      const r=await Promise.all([fetchDoc(doc),info(),load()]);bytes=r[0];[campi,corpi]=r[1];}
     catch(e){ui.body.textContent="Modulo non disponibile: "+why(e);return;}
     const key=f=>AUTO[f.t]?f.t:f.t+"|"+f.l,vals=new Map(),uniq=[...new Map([...campi].sort((a,b)=>a.p-b.p||(Math.abs(a.y-b.y)>.012?a.y-b.y:a.x-b.x)).map(f=>[key(f),f])).entries()];
     const now=new Date(),D=d=>d.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit",year:"numeric"});let corpo=corpi.length===1||!["ispettore","vice_ispettore","amministratore"].includes(me.role)?corpi[0]:null;
@@ -153,28 +155,57 @@ window.VVFForms=(()=>{
       try{const out=await build(bytes,campi,f=>vals.get(key(f)),title),holder=el("div",{className:"pdfpages"}),top=ui.body.scrollTop;ui.body.replaceChildren(holder);ui.body.scrollTop=0;await pages(await openPdf(out),holder);
         const back=el("button",{type:"button",className:"secondary",textContent:"Correggi"}),ok=el("button",{type:"button",className:"primary",textContent:"Conferma e salva"});back.onclick=()=>{step1();ui.body.scrollTop=top;};
         ok.onclick=async()=>{ok.disabled=back.disabled=true;ok.textContent="Salvataggio…";
-          try{const path=`${me.id}/${crypto.randomUUID()}.pdf`,file=new File([out],fileName(title),{type:"application/pdf"});must(await sb.storage.from("moduli").upload(path,file,{contentType:"application/pdf"}));must(await sb.rpc("save_modulo",{p_path:path,p_titolo:title,p_modello:doc.path,p_corpo:corpo?.corpo_id||null}));dirty=false;done(file);window.VVFDocs.load();}
+          try{const path=`${me.id}/${crypto.randomUUID()}.pdf`,file=new File([out],fileName(title),{type:"application/pdf"});let wait=K.off();if(!wait)try{must(await sb.storage.from("moduli").upload(path,file,{contentType:"application/pdf"}));must(await sb.rpc("save_modulo",{p_path:path,p_titolo:title,p_modello:doc.path,p_corpo:corpo?.corpo_id||null}));}catch(e){if(!K.net(e))throw e;wait=true;}
+            if(wait)await window.VVFDocs.enqueue({path,file,titolo:title,modello:doc.path,corpo:corpo?.corpo_id||null});dirty=false;done(file,wait);window.VVFDocs.load();}
           catch(x){toast("Non salvato: "+x.message);ok.disabled=back.disabled=false;ok.textContent="Conferma e salva";}};
         ui.bar.replaceChildren(el("p",{className:"pdftip",textContent:"Controlla bene: dopo la conferma non si può più modificare."}),el("div",{className:"row end"},back,ok));
       }catch(x){step1();msg.textContent="PDF non creato: "+why(x);}
     };
-    function done(file){ui.h.textContent="Modulo salvato";const c=el("button",{type:"button",className:"secondary",textContent:"Chiudi"});c.onclick=()=>ui.d.close();
-      ui.bar.replaceChildren(el("p",{className:"pdftip",textContent:"La copia è in Documenti → Moduli compilati."}),el("div",{className:"row end"},c,...shareButtons(file)));}
+    function done(file,wait){ui.h.textContent="Modulo salvato";const c=el("button",{type:"button",className:"secondary",textContent:"Chiudi"});c.onclick=()=>ui.d.close();
+      ui.bar.replaceChildren(el("p",{className:"pdftip",textContent:wait?"Salvato su questo telefono: la copia arriva nell'archivio da sola quando torna la rete e apri l'app.":"La copia è in Documenti → Moduli compilati."}),el("div",{className:"row end"},c,...shareButtons(file)));}
   }
   const fileName=t=>t.replace(/[^\p{L}\p{N} ._-]/gu,"").slice(0,120)+".pdf";
-  function shareButtons(file){
+  function shareButtons(file,label="Invia"){
     const dl=el("button",{type:"button",className:"secondary",textContent:"Scarica"});dl.onclick=()=>{const u=URL.createObjectURL(file);el("a",{href:u,download:file.name}).click();setTimeout(()=>URL.revokeObjectURL(u),6e4);};
     if(!navigator.canShare?.({files:[file]})){dl.className="primary";return[dl];}
-    const s=el("button",{type:"button",className:"primary",textContent:"Invia"});s.onclick=()=>navigator.share({files:[file],title:file.name}).catch(e=>e.name!=="AbortError"&&toast("Invio non riuscito: scarica il file e allegalo a mano."));return[dl,s];
+    const s=el("button",{type:"button",className:"primary",textContent:label});s.onclick=()=>navigator.share({files:[file],title:file.name}).catch(e=>e.name!=="AbortError"&&toast("Invio non riuscito: scarica il file e allegalo a mano."));return[dl,s];
+  }
+
+  /* ---- lettura nell'app: si disegnano solo le pagine vicine, anche nei documenti lunghi ---- */
+  async function reader(doc,body){
+    const into=el("div",{className:"pdfpages"}),first=(await doc.getPage(1)).getViewport({scale:1}),map=new Map();let zoom=1;body.replaceChildren(into);
+    const base=()=>Math.min(900,body.clientWidth-32),fit=()=>{into.classList.toggle("zoomed",zoom>1);for(const w of map.keys())w.style.width=base()*zoom+"px";};
+    async function paint(it){
+      if(it.busy||!it.on||it.z===zoom)return;it.busy=true;const z=zoom;
+      try{const pg=await doc.getPage(it.n),v=pg.getViewport({scale:1}),k=Math.min(2600,base()*z*Math.min(3,devicePixelRatio||1))/v.width,vp=pg.getViewport({scale:k}),c=el("canvas",{width:Math.round(vp.width),height:Math.round(vp.height)});it.w.style.aspectRatio=v.width+"/"+v.height;
+        await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;if(it.on){it.w.replaceChildren(c);it.z=z;}pg.cleanup();}catch{it.z=z;}
+      it.busy=false;if(it.on&&it.z!==zoom)paint(it);
+    }
+    const io=new IntersectionObserver(l=>l.forEach(e=>{const it=map.get(e.target);it.on=e.isIntersecting;if(it.on)paint(it);else{it.w.replaceChildren();it.z=0;}}),{root:body,rootMargin:"100% 0px"});
+    for(let n=1;n<=doc.numPages;n++){const w=el("div",{className:"pdfpage"});w.style.aspectRatio=first.width+"/"+first.height;w.setAttribute("aria-label","Pagina "+n);map.set(w,{w,n,z:0});into.append(w);}
+    fit();map.forEach((_,w)=>io.observe(w));
+    const b=(t,l,f)=>{const x=el("button",{type:"button",className:"secondary zoom",textContent:t});x.setAttribute("aria-label",l);x.onclick=()=>{const p=(body.scrollTop+body.clientHeight/2)/body.scrollHeight;zoom=Math.min(4,Math.max(1,f(zoom)));fit();body.scrollTop=p*body.scrollHeight-body.clientHeight/2;map.forEach(paint);};return x;};
+    return[b("−","Rimpicciolisci",z=>z/1.5),b("+","Ingrandisci",z=>z*1.5)];
+  }
+  async function view(d,given){
+    const ui=full(d.titolo.replace(/\.[a-z0-9]{3,4}$/i,""),()=>false),bar=el("div",{className:"row end"});ui.body.textContent="Apertura…";let file;
+    try{
+      const b=given||await window.VVFDocs.blob(d),ext=(d.path.match(/\.([a-z0-9]+)$/i)||["",""])[1].toLowerCase();file=new File([b],fileName(d.titolo.replace(/\.[a-z0-9]{3,4}$/i,"")).replace(/pdf$/,ext||"pdf"),{type:b.type});ui.bar.append(bar);
+      if(ext==="pdf"){const p=await openPdf(await raw(b));bar.append(...await reader(p,ui.body),...shareButtons(file));return;}
+      const url=URL.createObjectURL(b);ui.d.addEventListener("close",()=>URL.revokeObjectURL(url));
+      if(/^(jpe?g|png)$/.test(ext)){ui.body.replaceChildren(el("img",{src:url,alt:d.titolo,className:"docimg"}));bar.append(...shareButtons(file));}
+      else if(ext==="mp3"){ui.body.replaceChildren(el("audio",{src:url,controls:true}));bar.append(...shareButtons(file));}
+      else{ui.body.replaceChildren(el("p",{textContent:(/^xls/.test(ext)?"I file Excel":"I file Word")+" non si possono mostrare qui dentro. Aprilo con l'app che usi di solito: il file è già pronto, non serve la rete."}));bar.append(...shareButtons(file,"Apri o invia"));}
+    }catch(e){ui.body.textContent="Documento non disponibile: "+why(e);if(file)bar.replaceChildren(...shareButtons(file));}
   }
 
   /* ---- moduli gia' compilati ---- */
   async function show(m,canDelete){
     const ui=full(m.titolo,()=>false);ui.body.textContent="Apertura…";
-    try{const b=await fetchPdf("moduli",m.path),file=new File([b],fileName(m.titolo),{type:"application/pdf"}),h=el("div",{className:"pdfpages"}),doc=await openPdf(b);ui.body.replaceChildren(h);const bar=el("div",{className:"row end"});
+    try{if(K.off())throw new Error("serve la connessione.");const b=await raw(must(await sb.storage.from("moduli").download(m.path))),file=new File([b],fileName(m.titolo),{type:"application/pdf"}),doc=await openPdf(b);const bar=el("div",{className:"row end"});
       if(canDelete){const x=el("button",{type:"button",className:"danger",textContent:"Elimina"});x.onclick=async()=>{if(!confirm("Eliminare definitivamente questa copia?"))return;try{must(await sb.storage.from("moduli").remove([m.path]));must(await sb.rpc("delete_modulo",{p_path:m.path}));ui.d.close();window.VVFDocs.load();}catch(e){toast("Non eliminato: "+e.message);}};bar.append(x);}
-      bar.append(...shareButtons(file));ui.bar.append(bar);await pages(doc,h);
+      bar.append(...await reader(doc,ui.body),...shareButtons(file));ui.bar.append(bar);
     }catch(e){ui.body.textContent="Copia non disponibile: "+why(e);}
   }
-  return{adopt,start:(c,p)=>{sb=c;me=p;},prepare,compile,show};
+  return{adopt,start:(c,p)=>{sb=c;me=p;},prepare,compile,show,view};
 })();
