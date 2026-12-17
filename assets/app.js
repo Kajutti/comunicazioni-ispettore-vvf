@@ -6,7 +6,8 @@
   const say = (id, msg) => { $(id).textContent = msg || ""; };
   const normalizedRole = role => String(role || "").trim().toLowerCase();
   const isManager = role => ["ispettore", "vice_ispettore", "amministratore"].includes(normalizedRole(role));
-  const isPublisher = role => ["ispettore", "vice_ispettore"].includes(normalizedRole(role));
+  let testMode = false;
+  const isPublisher = role => ["ispettore", "vice_ispettore"].includes(normalizedRole(role)) || (testMode && normalizedRole(role) === "amministratore");
   const ROLE = {ispettore:"Ispettore",vice_ispettore:"Vice Ispettore",comandante:"Comandante",ispettore_designato:"Ispettore designato",amministratore:"Amministratore tecnico"};
   const isTop = () => ["ispettore","amministratore"].includes(profile?.role);
   let inviteToken = null;
@@ -330,7 +331,15 @@
     $("welcomeTitle").textContent = nomeDiBattesimo && nomeDiBattesimo.toLowerCase() !== "ispettore" ? `Ciao, ${nomeDiBattesimo}` : "Ciao";
     $("roleChip").textContent = ROLE[profile.role] || "";
     $("myRole").textContent = ROLE[profile.role] || "";
-    $("officialForm").classList.toggle("hidden",!isPublisher(profile.role));
+    const {data:mode}=await sb.from("app_branding").select("test_mode").eq("id",1).maybeSingle();
+    testMode=!!mode?.test_mode;
+    const showMode=()=>{$("testBox").classList.toggle("hidden",!isTop());$("testMode").checked=testMode;$("officialForm").classList.toggle("hidden",!isPublisher(profile.role));};
+    showMode();
+    $("testMode").onchange=async e=>{
+      const on=e.target.checked,{error:modeError}=await sb.rpc("set_test_mode",{p_on:on});
+      if(modeError)say("testStatus",modeError.message);else{testMode=on;say("testStatus",on?"Modalità prova attiva.":"Modalità prova spenta.");}
+      showMode();loadOfficial();
+    };
     $("adminTab").classList.toggle("hidden",!isManager(profile.role));
     $("adminTab").setAttribute("aria-hidden",String(!isManager(profile.role)));
     $("transferInspectorPanel")?.classList.toggle("hidden",profile.role!=="ispettore");
@@ -502,7 +511,7 @@
       const body=document.createElement("p");
       body.textContent=n.body;
       const meta=document.createElement("small");
-      meta.textContent=new Date(n.created_at).toLocaleString("it-IT")+" · "+(n.author_name||"Ispettore")+(n.author_role==="vice_ispettore"?", Vice Ispettore":n.author_role==="ispettore"?", Ispettore":"");
+      meta.textContent=new Date(n.created_at).toLocaleString("it-IT")+" · "+(n.author_name||"Ispettore")+(n.author_role==="vice_ispettore"?", Vice Ispettore":n.author_role==="ispettore"?", Ispettore":n.author_role==="amministratore"?", Amministratore tecnico (prova)":"");
       content.append(title,body,meta);
       article.append(content);
       if(isManager(profile.role)){

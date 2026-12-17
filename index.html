@@ -7,9 +7,9 @@
   <meta name="description" content="Comunicazioni riservate dell'Ispettore VVF">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./assets/app.css?v=64">
-  <link rel="stylesheet" href="./assets/chat.css?v=64">
-  <link rel="stylesheet" href="./assets/theme.css?v=64">
+  <link rel="stylesheet" href="./assets/app.css?v=65">
+  <link rel="stylesheet" href="./assets/chat.css?v=65">
+  <link rel="stylesheet" href="./assets/theme.css?v=65">
   <link rel="apple-touch-icon" href="./assets/icon-180.png">
   <title>Comunicazioni Ispettore VVF</title>
 </head>
@@ -69,6 +69,7 @@
         <form id="officialForm" class="compose hidden"><h3>Pubblica comunicazione</h3><input id="officialTitle" placeholder="Titolo" maxlength="180" required><textarea id="officialBody" placeholder="Testo della comunicazione" required></textarea><button class="primary">Pubblica</button></form>
       </section>
       <section id="adminPane" class="panel pane hidden"><div class="section-head"><div><p class="eyebrow">AMMINISTRAZIONE</p><h2>Gestione</h2><p>Gestione centralizzata di personale, Corpi e comunicazioni.</p></div></div><div class="admin-stats"><article class="stat-card"><span>Personale attivo</span><strong id="statActive">—</strong></article><article class="stat-card"><span>Account disattivati</span><strong id="statInactive">—</strong></article><article class="stat-card"><span>Corpi registrati</span><strong id="statCorpi">—</strong></article><article class="stat-card"><span>Comunicazioni</span><strong id="statNotices">—</strong></article></div>
+        <div id="testBox" class="box hidden" style="margin-top:16px"><label class="check"><input id="testMode" type="checkbox"> Modalità prova</label><p class="note" style="margin:0">Quando è attiva, anche l'Amministratore tecnico pubblica e cancella comunicazioni ufficiali, a proprio nome. Da spegnere quando l'app entra in uso.</p><p id="testStatus" class="status" role="status"></p></div>
         <nav class="admin-subtabs" aria-label="Sezioni amministrazione">
           <button type="button" class="admin-subtab active" data-admin-tab="personnelSection">Personale</button>
           <button type="button" class="admin-subtab" data-admin-tab="corpiSection">Corpi</button>
@@ -139,9 +140,9 @@
   <footer>Accesso riservato · Comunicazioni Ispettore VVF</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./assets/config.js"></script>
-  <script src="./assets/chat.js?v=64"></script>
-  <script src="./assets/settings.js?v=64"></script>
-  <script src="./assets/look.js?v=64"></script>
-  <script src="./assets/app.js?v=64"></script>
+  <script src="./assets/chat.js?v=65"></script>
+  <script src="./assets/settings.js?v=65"></script>
+  <script src="./assets/look.js?v=65"></script>
+  <script src="./assets/app.js?v=65"></script>
 </body>
 </html>
