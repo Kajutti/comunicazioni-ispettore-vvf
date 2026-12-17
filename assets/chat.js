@@ -61,7 +61,7 @@ window.VVFChat=(()=>{
     S.convs=data;if(S.active){const c=data.find(x=>x.id===S.active.id);if(c)S.active=c;}
     renderConvs();badge();
   }
-  const badge=()=>{const n=S.convs.filter(c=>c.unread&&c.category!=="silent"&&!c.archived_at).length,b=document.getElementById("chatBadge");if(b){b.textContent=n||"";b.hidden=!n;}document.title=(n?`(${n}) `:"")+"Comunicazioni Ispettore VVF";};
+  const badge=()=>{const n=S.convs.filter(c=>c.unread&&c.category!=="silent"&&!c.archived_at).length,b=document.getElementById("chatBadge");if(b){b.textContent=n||"";b.hidden=!n;}document.title=(n?`(${n}) `:"")+"Ispettore";};
   let rt;const soon=()=>{clearTimeout(rt);rt=setTimeout(loadConvs,250);};
   async function tick(){if(document.hidden||!S)return;sb.rpc("heartbeat").then(()=>{});await Promise.all([loadPeople(),loadConvs()]);if(S?.active)status();}
 
@@ -71,7 +71,7 @@ window.VVFChat=(()=>{
       <div class="searchbox">${ic("search")}<input id="q" type="search" placeholder="Cerca chat, persone o messaggi" aria-label="Cerca chat, persone o messaggi"><button class="text" id="qMore" aria-expanded="false">Filtri</button></div>
       <div id="qFilters" class="filters" hidden><label>Persona<select id="fWho"></select></label><label>Contenuto<select id="fType"><option value="">Tutto</option><option value="photo">Foto</option><option value="voice">Vocali</option><option value="file">Documenti</option><option value="link">Link</option></select></label><label>Dal<input id="fFrom" type="date"></label><label>Al<input id="fTo" type="date"></label><label class="check"><input id="fSaved" type="checkbox"> Solo messaggi salvati</label></div>
       <div id="chips" class="chips" role="group" aria-label="Categorie"></div><div id="convList" class="convs"><p class="hint">Caricamento chat…</p></div></aside>
-      <section class="talk" id="talk" aria-label="Conversazione"><div class="empty"><img src="./assets/icon.svg" alt=""><h2>Comunicazioni Ispettore VVF</h2><p>Scegli una chat dall'elenco oppure iniziane una nuova.</p></div></section>`;
+      <section class="talk" id="talk" aria-label="Conversazione"><div class="empty"><img src="./assets/stemma-192.png" alt=""><h2>Ispettore</h2><p>Scegli una chat dall'elenco oppure iniziane una nuova.</p></div></section>`;
     $("#newChat").onclick=newChat;
     $("#qMore").onclick=e=>{const f=$("#qFilters");f.hidden=!f.hidden;e.target.setAttribute("aria-expanded",!f.hidden);if(!f.hidden)$("#fWho").innerHTML='<option value="">Chiunque</option>'+[...S.people.values()].map(p=>`<option value="${p.user_id}">${esc(p.user_id===me.id?"Io":p.display_name)}</option>`).join("");else{["fWho","fType","fFrom","fTo"].forEach(i=>$("#"+i).value="");$("#fSaved").checked=false;find();}};
     let t;const later=()=>{clearTimeout(t);t=setTimeout(find,250);};

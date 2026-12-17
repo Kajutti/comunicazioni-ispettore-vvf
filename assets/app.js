@@ -879,7 +879,7 @@
     d.onclose=()=>d.remove();
     d.onclick=e=>{const k=e.target.dataset?.k;if(k==="x")d.close();
       if(k==="c")navigator.clipboard.writeText(link).then(()=>window.VVFChat.toast("Link copiato."),()=>d.querySelector("input").select());
-      if(k==="s")navigator.share({title:"Comunicazioni Ispettore VVF",text:"Attiva il tuo account:",url:link}).catch(()=>{});};
+      if(k==="s")navigator.share({title:"Ispettore",text:"Attiva il tuo account:",url:link}).catch(()=>{});};
     document.body.append(d);d.showModal();
   }
 

@@ -1,5 +1,5 @@
-const CACHE="comunicazioni-vvf-v68";
-const ASSETS=["./","./index.html","./manifest.webmanifest","./assets/app.css","./assets/chat.css","./assets/phone.js","./assets/chat.js","./assets/settings.js","./assets/look.js","./assets/app.js","./assets/config.js","./assets/icon.svg","./assets/theme.css","./assets/curve.svg","./assets/monti.svg"];
+const CACHE="comunicazioni-vvf-v69";
+const ASSETS=["./","./index.html","./manifest.webmanifest","./assets/app.css","./assets/chat.css","./assets/phone.js","./assets/chat.js","./assets/settings.js","./assets/look.js","./assets/app.js","./assets/config.js","./assets/stemma-192.png","./assets/theme.css","./assets/curve.svg","./assets/monti.svg"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 // Prima la rete: gli aggiornamenti arrivano subito. La copia locale serve solo senza connessione.
@@ -11,10 +11,10 @@ self.addEventListener("fetch",e=>{
 self.addEventListener("push",event=>{
   let payload={};
   try{payload=event.data?event.data.json():{};}catch{payload={body:event.data?.text?.()||"Hai ricevuto una nuova comunicazione."};}
-  const title=payload.title||"Comunicazioni VVF";
+  const title=!payload.title||payload.title==="Comunicazioni VVF"?"Ispettore":payload.title;
   const options={
     body:payload.body||"Hai ricevuto una nuova comunicazione.",
-    icon:"./assets/icon-192.png",
+    icon:"./assets/stemma-192.png",
     badge:"./assets/badge-96.png",
     data:{url:payload.url||"./"},
     tag:payload.conversation_id||"comunicazione-vvf",

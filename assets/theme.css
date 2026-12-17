@@ -62,3 +62,4 @@ html[data-foto] body:not(.in-app)::after,html[data-fotolock] .lock::before,.look
 body.in-app{min-height:0!important}
 .in-app #messagesPane,.in-app .pane{min-height:0!important}
 @media(max-width:760px){#settingsPane .section-head{flex-wrap:wrap;gap:12px}}
+.brand img{border-radius:11px}
