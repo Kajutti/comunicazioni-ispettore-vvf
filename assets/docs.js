@@ -20,7 +20,7 @@ window.VVFDocs=(()=>{
     if(me?.id!==uid)return;
     L=x;folders=x.folders;docs=[...x.docs,...x.links];done=x.done;have=new Set(await K.keys("doc:"));pend=await Promise.all((await K.keys(queue())).map(async k=>({k,...await K.get(k)})));
     if(open&&open!==DONE&&!folders.some(f=>f.id===open))open=null;draw();
-    if(!when){const good=new Set(x.docs.map(dkey));for(const k of have)if(!good.has(k)){have.delete(k);K.del(k).catch(()=>{});}if(localStorage.getItem(FLAG)==="1")fetchAll();}
+    if(!when){const good=new Set(x.docs.map(dkey));for(const k of have)if(!good.has(k)){have.delete(k);K.del(k).catch(()=>{});}auto();}
   }
   // Prima la copia sul dispositivo, poi la rete.
   async function blob(d){
@@ -29,20 +29,28 @@ window.VVFDocs=(()=>{
     const n=must(await sb.storage.from("documenti").download(d.path));try{await K.set(k,n);have.add(k);}catch{}return n;
   }
   const rest=()=>docs.filter(d=>!d.url&&!have.has(dkey(d))),sum=l=>l.reduce((t,d)=>t+(+d.bytes||0),0);
-  async function fetchAll(){
-    if(busy)return;const todo=rest();if(!todo.length)return status();const job=busy={n:0,tot:todo.length};navigator.storage?.persist?.().catch(()=>{});status();
-    const work=async()=>{for(let d;!job.stop&&(d=todo.shift());){if(!have.has(dkey(d))){const b=must(await sb.storage.from("documenti").download(d.path));await K.set(dkey(d),b);have.add(dkey(d));}job.n++;status();}};
-    try{await Promise.all([work(),work(),work()]);}catch(e){job.stop=true;toast(/quota/i.test(e.name+e.message)?"Spazio insufficiente sul dispositivo.":"Scaricamento interrotto: riprende quando riapri Documenti con la rete.");}
+  // Da solo al primo ingresso, senza premere nulla: prima i moduli da compilare, poi tutti gli altri documenti. Con "Ferma", "Libera spazio" o il risparmio dati del telefono restano solo i moduli.
+  function auto(){
+    const want=localStorage.getItem(FLAG);
+    fetchAll(want==="1"||(want!=="0"&&!navigator.connection?.saveData)?rest():rest().filter(d=>d.modulo));
+  }
+  async function fetchAll(todo=rest()){
+    if(busy)return;todo=[...todo].sort((a,b)=>(b.modulo===true)-(a.modulo===true)||(a.bytes||0)-(b.bytes||0));if(!todo.length)return status();const job=busy={n:0,tot:todo.length};navigator.storage?.persist?.().catch(()=>{});status();
+    const work=async()=>{for(let d;!job.stop&&(d=todo.shift());){if(!have.has(dkey(d))){
+        // Un documento difettoso non ferma gli altri; se invece manca la rete ci si ferma e si riprende alla prossima apertura.
+        const {data:b,error:e}=await sb.storage.from("documenti").download(d.path);if(e){if(await K.reachable())continue;throw e;}
+        await K.set(dkey(d),b);have.add(dkey(d));}job.n++;status();}};
+    try{await Promise.all([work(),work(),work()]);}catch(e){job.stop=true;toast(/quota/i.test(e.name+e.message)?"Spazio insufficiente sul dispositivo.":"Scaricamento dei documenti interrotto: riprende da solo quando riapri l'app con la rete.");}
     busy=null;draw();
   }
   function status(){
     const box=$("docOffline"),left=rest(),all=docs.filter(d=>!d.url).length,b=(t,f,c)=>{const x=el("button",{type:"button",className:c||"secondary",textContent:t});x.onclick=f;return x;},on=localStorage.getItem(FLAG)==="1";
     box.hidden=!!open||!all||!!$("docSearch").value.trim();if(box.hidden)return;
-    if(busy)return box.replaceChildren(el("span",{textContent:`Scaricamento ${busy.n} di ${busy.tot}…`}),b("Ferma",()=>{busy.stop=true;localStorage.removeItem(FLAG);}));
+    if(busy)return box.replaceChildren(el("span",{textContent:`Scaricamento ${busy.n} di ${busy.tot}…`}),b("Ferma",()=>{busy.stop=true;localStorage.setItem(FLAG,"0");}));
     if(K.off()||when)return box.replaceChildren(el("span",{textContent:`Senza connessione · ${all-left.length} documenti su ${all} disponibili`}));
     if(!left.length){const t=el("span",{textContent:"✓ Tutti i documenti si aprono anche senza rete."});if(!window.VVFSettings.hasPin?.())t.append(el("small",{textContent:"Imposta il PIN in Impostazioni: senza, dopo una pausa l'app chiede la password, e per quella serve la rete."}));
-      return box.replaceChildren(t,b("Libera spazio",async()=>{if(!confirm("Togliere i documenti scaricati da questo dispositivo? Restano nell'app quando c'è la rete."))return;localStorage.removeItem(FLAG);await K.clear("doc:");have.clear();draw();}));}
-    box.replaceChildren(el("span",{textContent:on?"Scaricamento da completare.":"Vuoi aprirli anche senza rete?"}),b(`Scarica ${left.length===all?"tutto":"i "+left.length+" mancanti"} (${size(sum(left))})`,()=>{localStorage.setItem(FLAG,"1");fetchAll();},"primary"));
+      return box.replaceChildren(t,b("Libera spazio",async()=>{if(!confirm("Togliere i documenti scaricati da questo dispositivo? Restano nell'app quando c'è la rete."))return;localStorage.setItem(FLAG,"0");await K.clear("doc:");have.clear();draw();auto();}));}
+    box.replaceChildren(el("span",{textContent:on?"Scaricamento da completare.":left.some(d=>d.modulo)||!docs.some(d=>d.modulo)?"Vuoi aprirli anche senza rete?":"I moduli da compilare funzionano già senza rete. Vuoi anche gli altri documenti?"}),b(`Scarica ${left.length===all?"tutto":"i "+left.length+" mancanti"} (${size(sum(left))})`,()=>{localStorage.setItem(FLAG,"1");fetchAll();},"primary"));
   }
   // Moduli compilati senza rete: partono da soli appena torna.
   async function enqueue(m){await K.set(queue()+m.path,m);}

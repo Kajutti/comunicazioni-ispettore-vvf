@@ -238,7 +238,8 @@
     if(!profile)return;
     if(!force&&window.VVFSettings.lock()){clearTimeout(autoLockTimer);return;}
     // Senza rete e senza PIN non si potrebbe piu' rientrare: si resta dentro fino al ritorno della connessione.
-    if(!force&&document.body.classList.contains("offline"))return;
+    if(!force&&(document.body.classList.contains("offline")||!navigator.onLine||!(await window.VVFStore.reachable())))return;
+    if(!profile)return;
     clearTimeout(autoLockTimer);profile=null;window.VVFChat.stop();document.body.classList.remove("in-app");forget();
     if(document.body.classList.contains("offline")){for(const k of Object.keys(localStorage))if(/^sb-.*auth-token/.test(k))localStorage.removeItem(k);location.reload();return;}
     await sb.auth.signOut({scope:"local"});
@@ -293,6 +294,17 @@
       list.append(row);
     });
     if(!list.children.length)list.textContent="Nessuna sessione attiva.";
+  }
+  // Senza PIN, dopo una pausa serve la password e quindi la rete: in intervento si resterebbe fuori. Si propone una volta al giorno.
+  function askPin(){
+    const day=new Date().toDateString();let seen;try{seen=localStorage.getItem("vvf-pin-ask");}catch{}
+    if(window.VVF_NOASK||window.VVFSettings.hasPin()||seen===day||document.querySelector("dialog[open]"))return;
+    try{localStorage.setItem("vvf-pin-ask",day);}catch{}
+    const d=document.createElement("dialog");d.className="modal";d.id="pinAsk";
+    d.innerHTML='<header><h2>Scegli un PIN</h2></header><div class="modal-body"><p>Serve per entrare anche quando non c\'è rete. Senza PIN, dopo una pausa l\'app chiede la password e senza connessione resteresti fuori.</p><div class="row end"><button type="button" class="secondary" data-no>Più tardi</button><button type="button" class="primary" data-si>Scegli il PIN</button></div></div>';
+    d.onclose=()=>d.remove();d.querySelector("[data-no]").onclick=()=>d.close();
+    d.querySelector("[data-si]").onclick=()=>{d.close();document.querySelector('.tab[data-tab="settings"]').click();$("pinNew").scrollIntoView({block:"center"});$("pinNew").focus();};
+    document.body.append(d);d.showModal();
   }
   async function loadSecuritySettings(restored){
     const {data,error}=await sb.from("profiles").select("auto_lock_minutes").eq("id",profile.id).single();
@@ -403,6 +415,7 @@
       document.querySelector('.tab[data-tab="official"]')?.click();
       history.replaceState(null,"",location.pathname);
     }
+    if(profile)askPin();
   }
 
   $("loginForm").addEventListener("submit",async e=>{
