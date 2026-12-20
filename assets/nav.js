@@ -1,14 +1,18 @@
 /* Tasto indietro del telefono: ogni passo avanti (scheda, chat, cartella) e' una voce della cronologia, cosi' "indietro" torna di un passo invece di uscire. */
 window.VVFNav=(()=>{
   let moving=0,applying=false,on=false;
-  // Fondo: voci sotto la schermata iniziale. Chi ci arriva con "indietro" viene riportato su, cosi' l'app non si chiude; piu' di una, per chi preme due volte in fretta.
-  // Si mettono al primo tocco: Chrome salta quelle aggiunte senza un gesto della persona.
-  const FLOOR=3;
+  // Fondo: una voce sotto la schermata iniziale. Il primo "indietro" ci arriva e avvisa; il secondo, entro due secondi, esce dall'app. Altrimenti si torna su.
+  // Si mette al primo tocco: Chrome salta le voci aggiunte senza un gesto della persona.
+  let leaving=0,note=null;
   function floor(){
-    if(history.state?.vvf)return;const from=history.state?.floor;
-    if(from===undefined)history.replaceState({floor:0},"");
-    for(let i=(from??0)+1;i<FLOOR;i++)history.pushState({floor:i},"");
-    history.pushState({vvf:[]},"");
+    if(history.state?.vvf)return;stay();
+    history.replaceState({floor:0},"");history.pushState({vvf:[]},"");
+  }
+  function stay(){clearTimeout(leaving);leaving=0;note?.remove();note=null;}
+  function warn(){
+    stay();document.querySelectorAll(".toast").forEach(t=>t.remove());note=document.createElement("div");note.className="toast";note.setAttribute("role","status");note.textContent="Premi ancora per uscire";
+    document.body.append(note);
+    leaving=setTimeout(()=>{stay();if(history.state?.floor!==undefined){moving=1;history.go(1);}},2000);
   }
   addEventListener("click",e=>{if(e.isTrusted)floor();},true);
   const depth=()=>history.state?.vvf?.length||0;
@@ -37,15 +41,16 @@ window.VVFNav=(()=>{
     }finally{applying=false;}
   }
   addEventListener("popstate",()=>{
-    const low=history.state?.floor,up=low===undefined?1:FLOOR-low;
-    if(moving&&low===undefined){moving=0;sync();return;}
-    if(low!==undefined&&(moving||!on||!document.querySelector("dialog[open],.menu"))){moving=1;history.go(up);return;}
+    const low=history.state?.floor!==undefined;
+    if(low&&!document.querySelector("dialog[open]:not(.lock),.menu")){moving=0;warn();return;}
+    stay();
+    if(moving&&!low){moving=0;sync();return;}
     if(!on)return;
     if(!document.body.classList.contains("in-app"))return;
     const open=[...document.querySelectorAll("dialog[open]")].at(-1),menu=document.querySelector(".menu");
     // Con una finestra aperta "indietro" chiude quella e si resta dove si era. Il blocco con PIN non si chiude.
     if(open||menu){
-      moving=1;history.go(up);
+      moving=1;history.go(1);
       if(menu)menu.remove();else if(!open.classList.contains("lock")){const e=new Event("cancel",{cancelable:true});if(open.dispatchEvent(e)&&open.open)open.close();}
       return;
     }
