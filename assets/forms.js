@@ -153,17 +153,52 @@ window.VVFForms=(()=>{
       const miss=uniq.find(([k,f])=>f.r&&!vals.get(k));if(miss){msg.textContent="Manca: "+miss[1].l;inputs.get(miss[0])?.focus();return;}
       next.disabled=true;const title=`${doc.titolo.replace(/\.pdf$/i,"")} - ${corpo?.nome?corpo.nome+" - ":""}${D(now).replace(/\//g,"-")}`;
       try{const out=await build(bytes,campi,f=>vals.get(key(f)),title),holder=el("div",{className:"pdfpages"}),top=ui.body.scrollTop;ui.body.replaceChildren(holder);ui.body.scrollTop=0;await pages(await openPdf(out),holder);
-        const back=el("button",{type:"button",className:"secondary",textContent:"Correggi"}),ok=el("button",{type:"button",className:"primary",textContent:"Conferma e salva"});back.onclick=()=>{step1();ui.body.scrollTop=top;};
-        ok.onclick=async()=>{ok.disabled=back.disabled=true;ok.textContent="Salvataggio…";
-          try{const path=`${me.id}/${crypto.randomUUID()}.pdf`,file=new File([out],fileName(title),{type:"application/pdf"});let wait=K.off();if(!wait)try{must(await sb.storage.from("moduli").upload(path,file,{contentType:"application/pdf"}));must(await sb.rpc("save_modulo",{p_path:path,p_titolo:title,p_modello:doc.path,p_corpo:corpo?.corpo_id||null}));}catch(e){if(!K.net(e))throw e;wait=true;}
-            if(wait)await window.VVFDocs.enqueue({path,file,titolo:title,modello:doc.path,corpo:corpo?.corpo_id||null});dirty=false;done(file,wait);window.VVFDocs.load();}
-          catch(x){toast("Non salvato: "+x.message);ok.disabled=back.disabled=false;ok.textContent="Conferma e salva";}};
+        const back=el("button",{type:"button",className:"secondary",textContent:"Correggi"}),ok=el("button",{type:"button",className:"primary",textContent:"Conferma"});back.onclick=()=>{step1();ui.body.scrollTop=top;};
+        ok.onclick=()=>{dirty=true;send(new File([out],fileName(title),{type:"application/pdf"}),title);};
         ui.bar.replaceChildren(el("p",{className:"pdftip",textContent:"Controlla bene: dopo la conferma non si può più modificare."}),el("div",{className:"row end"},back,ok));
       }catch(x){step1();msg.textContent="PDF non creato: "+why(x);}
     };
-    function done(file,wait){ui.h.textContent="Modulo salvato";const c=el("button",{type:"button",className:"secondary",textContent:"Chiudi"});c.onclick=()=>ui.d.close();
-      ui.bar.replaceChildren(el("p",{className:"pdftip",textContent:wait?"Salvato su questo telefono: la copia arriva nell'archivio da sola quando torna la rete e apri l'app.":"La copia è in Documenti → Moduli compilati."}),el("div",{className:"row end"},c,...shareButtons(file)));}
+    // Il modulo non resta nell'app: parte dalla posta del Corpo (PEC o normale), sempre con l'Ispettore in copia.
+    function send(file,title){
+      ui.h.textContent="Invia il modulo";const ad=corpo?.dati||{},box=el("form",{className:"fillform sendform",noValidate:true}),msg=el("p",{className:"status"});msg.setAttribute("role","alert");
+      const from=el("section",{className:"box"},el("h3",{textContent:"Da quale casella del Corpo"}));let via=ad.pec?"pec":"mail";
+      [["pec","PEC del Corpo",ad.pec],["mail","Mail normale del Corpo",ad.email]].forEach(([v,t,a])=>{const i=el("input",{type:"radio",name:"via",value:v,checked:v===via});i.onchange=()=>{via=v;tip();};from.append(el("label",{className:"check"},i," "+t+(a?" ("+a+")":"")));});
+      const to=el("section",{className:"box"},el("h3",{textContent:"Destinatari"})),list=el("div"),saved=()=>{try{return JSON.parse(localStorage.getItem(REC))||[];}catch{return[];}},keep=a=>{try{localStorage.setItem(REC,JSON.stringify(a));}catch{}};
+      const extra=[...(ad.altri||[]),...(corpo?.distretto?.altri||[])].filter(x=>MAIL.test(x.valore||"")).map(x=>({a:x.valore.trim(),n:x.voce}));
+      const pick=new Set();
+      function rows(){
+        list.replaceChildren(el("label",{className:"check"},el("input",{type:"checkbox",checked:true,disabled:true})," Ispettore ("+ISP+") — sempre in copia"));
+        const all=[...saved(),...extra.filter(x=>!saved().some(y=>y.a===x.a))];
+        all.forEach(x=>{const i=el("input",{type:"checkbox",checked:pick.has(x.a)});i.onchange=()=>{i.checked?pick.add(x.a):pick.delete(x.a);tip();};
+          const del=el("button",{type:"button",className:"icon",textContent:"✕"});del.setAttribute("aria-label","Togli "+x.a+" dagli indirizzi proposti");del.hidden=!saved().some(y=>y.a===x.a);del.onclick=()=>{keep(saved().filter(y=>y.a!==x.a));pick.delete(x.a);rows();tip();};
+          list.append(el("div",{className:"recrow"},el("label",{className:"check"},i," "+(x.n?x.n+": ":"")+x.a),del));});
+      }
+      const nm=el("input",{placeholder:"Chi è, es. Comune di Ledro",maxLength:60}),ad2=el("input",{type:"email",placeholder:"indirizzo@esempio.it",maxLength:120,autocomplete:"off"}),add=el("button",{type:"button",className:"secondary",textContent:"Aggiungi"});
+      nm.setAttribute("aria-label","Nome del destinatario");ad2.setAttribute("aria-label","Indirizzo e-mail");
+      add.onclick=()=>{const a=ad2.value.trim().toLowerCase();if(!MAIL.test(a)){msg.textContent="L'indirizzo non è scritto correttamente.";ad2.focus();return;}
+        if(a!==ISP){keep([...saved().filter(y=>y.a!==a),{a,n:nm.value.trim()}]);pick.add(a);}nm.value=ad2.value="";msg.textContent="";rows();tip();};
+      to.append(list,el("h4",{textContent:"Altro indirizzo (Comune, VVF Trento…)"}),el("div",{className:"recadd"},nm,ad2,add),el("small",{className:"muted",textContent:"Gli indirizzi aggiunti restano proposti su questo telefono per le prossime volte."}));
+      const how=el("p",{className:"pdftip"});
+      function tip(){const n=1+pick.size;how.textContent=`Il modulo non resta nell'app. «Invia»: scegli l'app della ${via==="pec"?"PEC":"posta"} del Corpo, il PDF è già allegato; i ${n} indirizzi vengono copiati, da incollare nel campo «A».`;}
+      rows();tip();box.append(from,to,msg);ui.body.replaceChildren(box);ui.body.scrollTop=0;
+      const go=el("button",{type:"button",className:"primary",textContent:"Invia"}),dl=el("button",{type:"button",className:"secondary",textContent:"Scarica"}),close=el("button",{type:"button",className:"secondary",textContent:"Chiudi"});
+      const rec=()=>[ISP,...pick].join(", "),subject=title,body=`In allegato il modulo «${title}».\n\n${corpo?.comandante||me.display_name||""}${corpo?.nome?"\n"+corpo.nome:""}`;
+      dl.onclick=()=>{const u=URL.createObjectURL(file);el("a",{href:u,download:file.name}).click();setTimeout(()=>URL.revokeObjectURL(u),6e4);};
+      close.onclick=()=>ui.d.close();
+      go.onclick=async()=>{
+        if(ad2.value.trim()){add.onclick();if(msg.textContent)return;}
+        const r=rec();
+        if(navigator.canShare?.({files:[file]})){
+          let copied=false;try{await navigator.clipboard.writeText(r);copied=true;}catch{}
+          try{await navigator.share({files:[file],title:subject,text:body});dirty=false;sent(copied,r);}catch(e){if(e.name!=="AbortError")msg.textContent="Invio non riuscito: premi «Scarica» e allega il file a mano.";}
+        }else{dl.onclick();location.href="mailto:"+encodeURIComponent(ISP)+"?"+(pick.size?"cc="+encodeURIComponent([...pick].join(","))+"&":"")+"subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body+"\n\n(Allega il file appena scaricato: "+file.name+")");dirty=false;sent(true,r,true);}
+      };
+      function sent(copied,r,pc){msg.textContent="";how.textContent=pc?"Si è aperta la posta con i destinatari già scritti: allega il PDF appena scaricato e invia.":copied?"Indirizzi copiati: "+r+". Nella mail tieni premuto il campo «A» e scegli «Incolla», poi invia.":"Scrivi nella mail questi indirizzi: "+r;
+        go.textContent="Invia di nuovo";ui.h.textContent="Modulo pronto";}
+      ui.bar.replaceChildren(how,el("div",{className:"row end"},close,dl,go));
+    }
   }
+  const ISP="ispettore@distrettoriva.it",REC="vvf-destinatari",MAIL=/^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   const fileName=t=>t.replace(/[^\p{L}\p{N} ._-]/gu,"").slice(0,120)+".pdf";
   function shareButtons(file,label="Invia"){
     const dl=el("button",{type:"button",className:"secondary",textContent:"Scarica"});dl.onclick=()=>{const u=URL.createObjectURL(file);el("a",{href:u,download:file.name}).click();setTimeout(()=>URL.revokeObjectURL(u),6e4);};
