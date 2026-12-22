@@ -100,3 +100,5 @@ body.in-app{background:var(--bg);color:var(--ink);height:100dvh;overflow:hidden}
 .box .row>button{margin-top:0}.in-app .corpo-card{padding:16px;margin-top:12px;display:grid;gap:10px}.in-app .corpo-card p{margin:0}.in-app .corpo-card .row-actions{display:flex;gap:8px;flex-wrap:wrap}
 
 .sendform .recrow{display:flex;align-items:center;justify-content:space-between;gap:8px}.sendform .recadd{display:grid;grid-template-columns:1fr;gap:8px}@media(min-width:620px){.sendform .recadd{grid-template-columns:1fr 1.3fr auto}}.sendform h4{margin:14px 0 6px}
+
+.notice-pop .notice-text{white-space:pre-wrap;max-height:50vh;overflow:auto;margin:10px 0}.notice-pop strong{font-size:1.1rem}

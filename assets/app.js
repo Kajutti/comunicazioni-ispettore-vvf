@@ -630,6 +630,23 @@
       el.append(article);
     });
     if(!el.children.length)el.innerHTML='<p class="muted">Nessuna comunicazione pubblicata.</p>';
+    if(confirms)popNotice(sorted.filter(n=>!mine.has(n.id)).reverse(),me);
+  }
+  // Comunicazioni ufficiali non ancora lette: una finestra alla volta, dalla piu' vecchia, che si chiude solo con "Ho letto".
+  function popNotice(list,me){
+    const n=list[0];if(!n||$("noticePop")||document.querySelector("dialog[open]"))return;
+    const d=document.createElement("dialog");d.className="modal notice-pop";d.id="noticePop";
+    const h=document.createElement("h2"),b=document.createElement("p"),m=document.createElement("small"),ok=document.createElement("button"),err=document.createElement("p"),head=document.createElement("header"),body=document.createElement("div"),row=document.createElement("div");
+    h.textContent="Comunicazione ufficiale";const t=document.createElement("strong");t.textContent=n.title;b.textContent=n.body;b.className="notice-text";
+    m.textContent=new Date(n.created_at).toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"})+" · "+(n.author_name||"Ispettore")+(list.length>1?" · altre "+(list.length-1)+" da leggere":"");
+    ok.type="button";ok.className="primary";ok.textContent="Ho letto";err.className="status";err.setAttribute("role","alert");row.className="row end";row.append(ok);
+    head.append(h);body.className="modal-body";body.append(t,b,m,err,row);d.append(head,body);
+    d.oncancel=e=>e.preventDefault();d.onclose=()=>d.remove();
+    ok.onclick=async()=>{ok.disabled=true;ok.textContent="Un momento…";
+      const {error}=await sb.from("notice_reads").insert({notice_id:n.id,user_id:me});
+      if(error&&error.code!=="23505"){ok.disabled=false;ok.textContent="Ho letto";err.textContent="Lettura non registrata: "+(window.VVFStore.net(error)?"manca la rete, riprova.":error.message);return;}
+      d.close();list.shift();await loadOfficial();};
+    document.body.append(d);d.showModal();ok.focus();
   }
 
   $("officialForm").addEventListener("submit",async e=>{
@@ -935,6 +952,7 @@
   boot();
 
   navigator.serviceWorker?.addEventListener("message",e=>{
+    if(e.data?.vvfNotice&&profile&&profile.role!=="ispettore_designato"){loadOfficial();return;}
     if(!e.data?.vvfOpen||!profile)return;const q=new URL(e.data.vvfOpen).searchParams,id=q.get("conversation");
     document.querySelector('.tab[data-tab="'+(id?"messages":"official")+'"]')?.click();if(id)window.VVFChat.open(id);else loadOfficial();
   });
