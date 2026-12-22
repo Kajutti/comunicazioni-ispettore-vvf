@@ -107,3 +107,4 @@ body.in-app{min-height:0!important}
 .pdfbox .wordview section :is(p,h1,h2,h3,h4,strong,small,td,th,li){color:#111}
 
 .foldergrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}button.docrow.tile{flex-direction:column;align-items:flex-start;gap:8px;padding:14px 12px;min-height:118px}.docrow.tile strong{font-size:15px;line-height:1.25}
+button.docrow.tile.fill{border-color:var(--brand);border-width:2px}

@@ -3,7 +3,7 @@ window.VVFDocs=(()=>{
   const $=id=>document.getElementById(id),el=(t,x={},...k)=>{const e=Object.assign(document.createElement(t),x);e.append(...k);return e;};
   const svg=p=>{const s=el("span",{className:"dic"});s.innerHTML=`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;return s;};
   const FOLDER='<path d="M3 6h6l2 2h10v11H3z"/>',FILE='<path d="M6 3h8l5 5v13H6zM14 3v5h5"/>',LINK='<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>';
-  const K=window.VVFStore,FLAG="vvf-docs-offline";let have=new Set(),pend=[],when=null,busy=null,flushing=null,sb,me,boss,folders=[],docs=[],done=[],open=null;const DONE="moduli-compilati";
+  const K=window.VVFStore,FLAG="vvf-docs-offline";let have=new Set(),pend=[],when=null,busy=null,flushing=null,sb,me,boss,folders=[],docs=[],done=[],open=null;const DONE="moduli-compilati",FILL="moduli-da-compilare";
   const size=b=>!b?"":b>1048576?(b/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(b/1024))+" kB",toast=t=>window.VVFChat.toast(t);
   const dkey=d=>"doc:"+(d.bytes||0)+":"+d.created_at+":"+d.path,listKey=()=>"lista:"+me.id,queue=()=>"coda:"+me.id+":";
   async function online(){
@@ -19,7 +19,7 @@ window.VVFDocs=(()=>{
     if(!x){x=await K.get(listKey());if(!x){if(me?.id===uid)$("fileList").textContent="Senza connessione. Apri i documenti almeno una volta con la rete per averli anche qui.";return;}when=x.when;}
     if(me?.id!==uid)return;
     L=x;folders=x.folders;docs=[...x.docs,...x.links];done=x.done;have=new Set(await K.keys("doc:"));pend=await Promise.all((await K.keys(queue())).map(async k=>({k,...await K.get(k)})));
-    if(open&&open!==DONE&&!folders.some(f=>f.id===open))open=null;draw();
+    if(open&&open!==DONE&&open!==FILL&&!folders.some(f=>f.id===open))open=null;draw();
     if(!when){const good=new Set(x.docs.map(dkey));for(const k of have)if(!good.has(k)){have.delete(k);K.del(k).catch(()=>{});}auto();}
   }
   // Prima la copia sul dispositivo, poi la rete.
@@ -66,24 +66,27 @@ window.VVFDocs=(()=>{
   function draw(){
     window.VVFNav.sync();
     const off=K.off()||!!when;
-    const q=$("docSearch").value.trim().toLocaleLowerCase("it"),f=open===DONE?{id:DONE,nome:"Moduli compilati"}:folders.find(x=>x.id===open),name=id=>folders.find(x=>x.id===id)?.nome;
-    $("docBack").hidden=!f;$("docTitle").textContent=f?f.nome:"Documenti";$("docFolderNew").hidden=off||!boss||!!f;$("docFolderEdit").hidden=off||!boss||!f||open===DONE;$("docUpload").hidden=off||open===DONE;$("docLink").hidden=off||!boss||open===DONE;status();
-    $("docHint").textContent=off?"Senza connessione: elenco del "+new Date(when||L.when).toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"})+".":open===DONE?"Ogni copia la vedono solo chi l'ha compilata, l'Ispettore e il Vice.":f?"I documenti che carichi qui finiscono in questa cartella.":"I file sono visibili a tutti gli utenti dell'app.";
+    const q=$("docSearch").value.trim().toLocaleLowerCase("it"),f=open===DONE?{id:DONE,nome:"Moduli compilati"}:open===FILL?{id:FILL,nome:"Moduli da compilare"}:folders.find(x=>x.id===open),name=id=>folders.find(x=>x.id===id)?.nome;
+    $("docBack").hidden=!f;$("docTitle").textContent=f?f.nome:"Documenti";$("docFolderNew").hidden=off||!boss||!!f;$("docFolderEdit").hidden=off||!boss||!f||open===DONE||open===FILL;$("docUpload").hidden=off||open===DONE||open===FILL;$("docLink").hidden=off||!boss||open===DONE||open===FILL;status();
+    $("docHint").textContent=off?"Senza connessione: elenco del "+new Date(when||L.when).toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"})+".":open===DONE?"Ogni copia la vedono solo chi l'ha compilata, l'Ispettore e il Vice.":open===FILL?"Tutti i moduli che si compilano nell'app, ovunque si trovino.":f?"I documenti che carichi qui finiscono in questa cartella.":"I file sono visibili a tutti gli utenti dell'app.";
     const list=[];
     const copy=m=>{const b=el("button",{type:"button",className:"docrow"},svg(FILE),el("span",{},el("strong",{textContent:m.titolo}),el("small",{textContent:[new Date(m.created_at).toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"}),m.autore_nome].filter(Boolean).join(" · ")})));b.onclick=()=>window.VVFForms.show(m,["ispettore","vice_ispettore"].includes(me.role));return b;};
     const hit=m=>(m.titolo+" "+(m.corpo_nome||"")+" "+(m.autore_nome||"")).toLocaleLowerCase("it").includes(q);
     const wait=m=>{const b=el("button",{type:"button",className:"docrow"},svg(FILE),el("span",{},el("strong",{textContent:m.titolo}),el("small",{className:"warn",textContent:"In attesa della rete: parte da solo"})));b.onclick=()=>window.VVFForms.view({titolo:m.titolo+".pdf",path:"x.pdf"},m.file);return b;};
     if(open===DONE||(!f&&q))list.push(...pend.filter(m=>!q||hit(m)).map(wait),...done.filter(m=>!q||hit(m)).map(copy));
-    const tiles=[];const many=done.length+pend.length;if(!f&&!q&&many){const b=el("button",{type:"button",className:"docrow tile"},svg(FOLDER),el("span",{},el("strong",{textContent:"Moduli compilati"}),el("small",{textContent:(many===1?"1 copia":many+" copie")+(pend.length?" · "+pend.length+" in attesa della rete":"")})));b.onclick=()=>{open=DONE;draw();$("filesPane").scrollTop=0;};tiles.push(b);}
+    const tiles=[],fill=docs.filter(d=>d.modulo);
+    // Prima cartella, sempre: raccoglie da sola tutti i moduli compilabili; restano anche nella loro cartella.
+    if(!f&&!q&&fill.length){const b=el("button",{type:"button",className:"docrow tile fill"},svg(FOLDER),el("span",{},el("strong",{textContent:"Moduli da compilare"}),el("small",{textContent:fill.length===1?"1 modulo":fill.length+" moduli"})));b.onclick=()=>{open=FILL;draw();$("filesPane").scrollTop=0;};tiles.push(b);}
+    const many=done.length+pend.length;if(!f&&!q&&many){const b=el("button",{type:"button",className:"docrow tile"},svg(FOLDER),el("span",{},el("strong",{textContent:"Moduli compilati"}),el("small",{textContent:(many===1?"1 copia":many+" copie")+(pend.length?" · "+pend.length+" in attesa della rete":"")})));b.onclick=()=>{open=DONE;draw();$("filesPane").scrollTop=0;};tiles.push(b);}
     if(!f&&!q)for(const x of folders){const n=docs.filter(d=>d.cartella_id===x.id).length;const b=el("button",{type:"button",className:"docrow tile"},svg(FOLDER),el("span",{},el("strong",{textContent:x.nome}),el("small",{textContent:n===1?"1 documento":n+" documenti"})));b.onclick=()=>{open=x.id;draw();$("filesPane").scrollTop=0;};tiles.push(b);}
     // Cartelle una accanto all'altra: due per riga sul telefono, di piu' sugli schermi larghi.
     if(tiles.length)list.push(el("div",{className:"foldergrid"},...tiles));
     if(q&&!f)folders.filter(x=>x.nome.toLocaleLowerCase("it").includes(q)).forEach(x=>{const b=el("button",{type:"button",className:"docrow"},svg(FOLDER),el("span",{},el("strong",{textContent:x.nome}),el("small",{textContent:"Cartella"})));b.onclick=()=>{$("docSearch").value="";open=x.id;draw();};list.push(b);});
-    (open===DONE?[]:docs).filter(d=>(q?d.titolo.toLocaleLowerCase("it").includes(q)&&(!f||d.cartella_id===f.id):(d.cartella_id||null)===(f?.id||null))).forEach(d=>{
-      const b=el("button",{type:"button",className:"docopen"},svg(d.url?LINK:FILE),el("span",{},el("strong",{textContent:d.titolo}),el("small",{textContent:d.url?[q&&name(d.cartella_id),"Apre il sito "+new URL(d.url).hostname].filter(Boolean).join(" · "):[q&&name(d.cartella_id),new Date(d.created_at).toLocaleDateString("it-IT"),size(d.bytes),d.autore,have.has(dkey(d))?"✓ offline":off?"non scaricato":""].filter(Boolean).join(" · ")})));
+    (open===DONE?[]:open===FILL?(q?fill.filter(d=>d.titolo.toLocaleLowerCase("it").includes(q)):fill):docs.filter(d=>(q?d.titolo.toLocaleLowerCase("it").includes(q)&&(!f||d.cartella_id===f.id):(d.cartella_id||null)===(f?.id||null)))).forEach(d=>{
+      const b=el("button",{type:"button",className:"docopen"},svg(d.url?LINK:FILE),el("span",{},el("strong",{textContent:d.titolo}),el("small",{textContent:d.url?[q&&name(d.cartella_id),"Apre il sito "+new URL(d.url).hostname].filter(Boolean).join(" · "):[(q||open===FILL)&&name(d.cartella_id),new Date(d.created_at).toLocaleDateString("it-IT"),size(d.bytes),d.autore,have.has(dkey(d))?"✓ offline":off?"non scaricato":""].filter(Boolean).join(" · ")})));
       b.onclick=()=>d.url?window.open(d.url,"_blank","noopener"):window.VVFForms.view(d);const row=el("div",{className:"docrow"+(off&&(d.url||!have.has(dkey(d)))?" far":"")},b);
       if(d.modulo){const c=el("button",{type:"button",className:"go-fill",textContent:"Compila"});c.setAttribute("aria-label","Compila "+d.titolo);c.onclick=()=>window.VVFForms.compile(d);row.append(c);}
-      if(!off&&(boss||d.mio)){const m=el("button",{type:"button",className:"icon",textContent:"⋮"});m.setAttribute("aria-label","Gestisci "+d.titolo);m.onclick=()=>d.url?link(d):edit(d);row.append(m);}
+      if(!off&&(boss||d.mio)){const m=el("button",{type:"button",className:"icon",textContent:"⋮"});m.setAttribute("aria-label","Rinomina o sposta "+d.titolo);m.title="Rinomina, sposta in un'altra cartella o elimina";m.onclick=()=>d.url?link(d):edit(d);row.append(m);}
       list.push(row);
     });
     $("fileList").replaceChildren(...(list.length?list:[el("p",{className:"muted",textContent:q?"Nessun risultato.":f?"Questa cartella è vuota.":"Nessun documento disponibile."})]));
@@ -104,13 +107,13 @@ window.VVFDocs=(()=>{
   const choose=id=>el("select",{},el("option",{value:"",textContent:"Nessuna cartella"}),...folders.map(f=>el("option",{value:f.id,textContent:f.nome,selected:f.id===id})));
   function link(d){
     const t=el("input",{value:d?.titolo||"",maxLength:200,required:true}),u=el("input",{type:"url",value:d?.url||"",maxLength:1000,required:true,placeholder:"https://"}),s=choose(d?d.cartella_id:open);
-    dialog(d?"Collegamento":"Nuovo collegamento",[el("label",{},"Nome",t),el("label",{},"Indirizzo della pagina",u),el("label",{},"Cartella",s)],d?"Salva":"Aggiungi",async()=>must(await sb.rpc("save_link",{p_id:d?.id||null,p_titolo:t.value,p_url:u.value,p_cartella:s.value||null})),
+    dialog(d?"Collegamento":"Nuovo collegamento",[el("label",{},"Nome",t),el("label",{},"Indirizzo della pagina",u),el("label",{},d?"Sposta nella cartella":"Cartella",s)],d?"Salva":"Aggiungi",async()=>must(await sb.rpc("save_link",{p_id:d?.id||null,p_titolo:t.value,p_url:u.value,p_cartella:s.value||null})),
       d&&["Elimina","Eliminare il collegamento «"+d.titolo+"»?",async()=>must(await sb.rpc("delete_link",{p_id:d.id}))]);
   }
   function edit(d){
     const t=el("input",{value:d.titolo,maxLength:200,required:true}),s=choose(d.cartella_id);
     const extra=[];if(boss&&/\.pdf$/i.test(d.path)){const p=el("button",{type:"button",className:"secondary",textContent:d.modulo?"Modifica i campi del modulo":"Prepara come modulo da compilare"});p.onclick=()=>{p.closest("dialog").close();window.VVFForms.prepare(d);};extra.push(el("div",{className:"row"},p));}
-    dialog("Documento",[el("label",{},"Nome",t),el("label",{},"Cartella",s),...extra],"Salva",async()=>must(await sb.rpc("save_documento",{p_path:d.path,p_titolo:t.value,p_cartella:s.value||null})),
+    dialog("Rinomina o sposta",[el("label",{},"Nome",t),el("label",{},"Sposta nella cartella",s),...extra],"Salva",async()=>must(await sb.rpc("save_documento",{p_path:d.path,p_titolo:t.value,p_cartella:s.value||null})),
       ["Elimina","Eliminare definitivamente «"+d.titolo+"»?",async()=>must(await sb.storage.from("documenti").remove([d.path]))]);
   }
   async function upload(files){
